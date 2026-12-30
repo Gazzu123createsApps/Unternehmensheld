@@ -77,3 +77,6 @@ test('Mehrere Laeden zaehlen zusammen, nur angeschlossene',()=>{const s=rich();w
 test('Aktiv ist nur, was wirklich arbeitet',()=>{const s=rich();G.build(s,'3,3','farm');G.build(s,'4,3','mill');G.build(s,'5,3','bakery');assert.equal(G.active(s).has('3,3'),false);
   staff(s);let a=G.active(s);assert.ok(a.has('3,3')&&a.has('4,3')&&a.has('8,7'));assert.ok(!a.has('5,3'),'Baeckerei ohne Wasser');
   s.money=0;assert.ok(!G.active(s).has('3,3'));s.money=1000;s.roads={};assert.ok(!G.active(s).has('3,3'))});
+test('Alle Skripte tragen dieselbe Versionsnummer',()=>{const fs=require('fs'),read=f=>fs.readFileSync(require('path').join(__dirname,'..',f),'utf8');
+  const page=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),v=page[0].split('?v=')[1];
+  assert.ok(v);for(const f of page){assert.ok(f.endsWith('?v='+v),f);assert.ok(read('sw.js').includes("'"+f+"'"),f)}});
