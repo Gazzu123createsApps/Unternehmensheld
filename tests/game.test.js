@@ -74,3 +74,6 @@ test('Alle 30 Minuten ein Ereignis, auch bei alten Spielstaenden',()=>{const s=n
 test('Mehrere Laeden zaehlen zusammen, nur angeschlossene',()=>{const s=rich();wire(s);assert.equal(G.shopBonus(s),0);
   for(const k of['3,3','4,3','5,3']){delete s.roads[k];G.build(s,k,'shop')}assert.equal(G.shopBonus(s),30);G.upgrade(s,'3,3');assert.equal(G.shopBonus(s),40);
   s.roads={};assert.equal(G.shopBonus(s),0)});
+test('Aktiv ist nur, was wirklich arbeitet',()=>{const s=rich();G.build(s,'3,3','farm');G.build(s,'4,3','mill');G.build(s,'5,3','bakery');assert.equal(G.active(s).has('3,3'),false);
+  staff(s);let a=G.active(s);assert.ok(a.has('3,3')&&a.has('4,3')&&a.has('8,7'));assert.ok(!a.has('5,3'),'Baeckerei ohne Wasser');
+  s.money=0;assert.ok(!G.active(s).has('3,3'));s.money=1000;s.roads={};assert.ok(!G.active(s).has('3,3'))});

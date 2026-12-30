@@ -91,6 +91,8 @@ const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
 const eur=n=>Math.floor(n).toLocaleString('de-DE')+' €';
 let S=null,tab='map',selected=null,landSel=null,roadMode=false;
 const pieces=new Map(); // fertig gezeichnete Landstücke
+let moving=[],busy=false; // Gebäude mit beweglichen Teilen
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{S=UH.load(localStorage.getItem(KEY),Date.now())}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
 let toastTimer;
@@ -118,7 +120,9 @@ function clampView(){view.s=Math.max(minZoom(),Math.min(2.6,view.s));const b=bou
  view.x=vw/2-cx*view.s;view.y=vh/2-cy*view.s}
 const outline=(pts,fill,stroke,width,dash=[])=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();
  g.fillStyle=fill;g.fill();g.setLineDash(dash);g.strokeStyle=stroke;g.lineWidth=width;g.stroke();g.setLineDash([])};
-function paint(){const d=devicePixelRatio||1,dark=night(),s=S||START;
+function paint(fresh=true){const d=devicePixelRatio||1,dark=night(),s=S||START;
+ if(fresh){const on=S?UH.active(S):new Set();busy=on.size>0;
+  moving=Object.entries(s.buildings).filter(([k,b])=>on.has(k)||b.type==='mill'||b.type==='workshop').map(([k,b])=>[k,b.type,on.has(k)]).sort((a,b)=>UH.xy(a[0])[0]+UH.xy(a[0])[1]-UH.xy(b[0])[0]-UH.xy(b[0])[1])}
  g.setTransform(d,0,0,d,0,0);
  const sky=g.createLinearGradient(0,0,0,vh);(dark?['#0e1440','#2b2d6e','#6a4a86']:['#8fd3f8','#cdeefd','#fff6e4']).forEach((c,i)=>sky.addColorStop(i/2,c));
  g.fillStyle=sky;g.fillRect(0,0,vw,vh);
@@ -129,9 +133,12 @@ function paint(){const d=devicePixelRatio||1,dark=night(),s=S||START;
  const seen=p=>{const x=p[0]*view.s+view.x,y=p[1]*view.s+view.y,m=400*view.s;return x>-m&&x<vw+m&&y>-m&&y<vh+m};
  // von hinten nach vorne zeichnen
  for(const c of chunks(s).sort((a,b)=>UH.xy(a)[0]+UH.xy(a)[1]-UH.xy(b)[0]-UH.xy(b)[1])){if(!seen(middle(c))){pieces.delete(c);continue}
-  const[cx,cy]=UH.xy(c),key=UHMap.stamp(s,cx,cy,dark);let piece=pieces.get(c);
+  const[cx,cy]=UH.xy(c);let piece=pieces.get(c);
+  const key=fresh||!piece?UHMap.stamp(s,cx,cy,dark):piece.key;
   if(!piece||piece.key!==key){piece={key,...UHMap.render(s,cx,cy,dark)};pieces.set(c,piece)}
   g.drawImage(piece.img,piece.x,piece.y,piece.w,piece.h)}
+ const t=calm?0:performance.now()/1000;
+ for(const[k,type,on]of moving){const[x,y]=UH.xy(k);if(seen(UHMap.corners(x,y)[0]))UHMap.animate(g,k,type,on&&!calm,t,dark)}
  if(S)for(const c of UH.forSale(S)){const[cx,cy]=UH.xy(c),[x,y]=middle(c);
   outline(UHMap.corners(cx*6,cy*6,6),c===landSel?'#ffd87388':'#ffffff22','#ffffffaa',3,[12,10]);
   g.fillStyle='#24303d';g.font='bold 26px system-ui';g.textAlign='center';g.fillText('+ '+eur(C.landCost),x,y+8)}
@@ -262,6 +269,9 @@ function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 resize();tick();show();setInterval(tick,2000);
+// Etwa 30 Bilder pro Sekunde, aber nur wenn etwas arbeitet und das Spiel sichtbar ist.
+let last=0;function play(now){requestAnimationFrame(play);if(busy&&!calm&&!document.hidden&&now-last>32){last=now;paint(false)}}
+requestAnimationFrame(play);
 if(S&&S.reset){delete S.reset;save();toast('Neue Regeln: Deine Firma startet von vorne.')}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>

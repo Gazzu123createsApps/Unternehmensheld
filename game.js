@@ -166,6 +166,16 @@ function minute(s,plan){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<
 function villagesBuy(s,shop,now){let left=shop.count*CFG.villageBuys;if(!left)return;
   for(const id of shop.goods){const n=Math.min(left,amount(s,id));if(!n)continue;const sum=n*price(s,id,now);s.inv[id]-=n;s.money+=sum;s.sold+=sum;left-=n;if(!left)return}}
 
+// Welche Gebäude arbeiten gerade wirklich? (für die Bewegungen auf der Karte)
+function active(s,net=network(s)){const out=new Set();
+  if(s.workers&&s.money>=s.workers*CFG.wage/60){
+    const todo=Object.keys(s.buildings).filter(k=>s.buildings[k].makes&&linked(s,k,net)).sort((a,b)=>order.indexOf(s.buildings[a].makes)-order.indexOf(s.buildings[b].makes));
+    const fresh=new Set(),need=used(s);
+    for(const k of todo){const m=s.buildings[k].makes;
+      if(((s.inv[m]||0)<cap(s)-1e-9||need.has(m))&&inputs(s,m).every(id=>(s.inv[id]||0)>1e-9||fresh.has(id))){out.add(k);fresh.add(m)}}}
+  for(const k in s.buildings){const t=s.buildings[k].type;if((t==='shop'&&linked(s,k,net))||(t==='house'&&s.workers))out.add(k)}
+  return out}
+
 // Rechnet die vergangene Zeit nach (in ganzen Spielminuten, höchstens 8 echte Stunden).
 function advance(s,now){
   if(now<s.last){s.last=now;s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);return}
@@ -208,7 +218,7 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?buildings[b.type].makes.includes(b.makes):!b.makes)))return null;
   return s}catch(e){return null}}
 
-const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
+const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
   newGame,build,upgrade,setMakes,setRecipe,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);
