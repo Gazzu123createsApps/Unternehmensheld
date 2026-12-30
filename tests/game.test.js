@@ -71,3 +71,6 @@ test('Laden: jede Stufe bringt 10 % mehr',()=>{const s=rich();wire(s);s.inv={hol
   assert.ok(G.upgrade(s,'8,7'));assert.equal(G.shopPrice(s,'holz',T),24);assert.ok(G.upgrade(s,'8,7'));assert.equal(G.shopPrice(s,'holz',T),26);
   assert.equal(G.sellTotal(s,T),780);const m=s.money;assert.equal(G.sell(s,'holz',T),780);assert.equal(s.money-m,780)});
 test('Alle 30 Minuten ein Ereignis, auch bei alten Spielstaenden',()=>{const s=neu();s.eventAt=T+4*H;G.advance(s,T+60e3);assert.equal(s.queue.length,1);G.advance(s,T+32*60e3);assert.equal(s.queue.length,2)});
+test('Mehrere Laeden zaehlen zusammen, nur angeschlossene',()=>{const s=rich();wire(s);assert.equal(G.shopBonus(s),0);
+  for(const k of['3,3','4,3','5,3']){delete s.roads[k];G.build(s,k,'shop')}assert.equal(G.shopBonus(s),30);G.upgrade(s,'3,3');assert.equal(G.shopBonus(s),40);
+  s.roads={};assert.equal(G.shopBonus(s),0)});

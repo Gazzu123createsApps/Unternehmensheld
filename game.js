@@ -179,8 +179,8 @@ function advance(s,now){
   while(now>=s.eventAt&&s.queue.length<CFG.eventMax){addEvent(s);s.eventAt+=CFG.eventEvery}
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
-// Der beste angeschlossene Laden bestimmt den Aufschlag: Stufe 2 = +10 %, Stufe 3 = +20 %.
-const shopBonus=(s,net=network(s))=>Object.keys(s.buildings).reduce((m,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?Math.max(m,(s.buildings[k].level-1)*CFG.shopBonus):m,0);
+// Alle angeschlossenen Läden zählen zusammen: jeder weitere Laden und jede Stufe bringt +10 %.
+const shopBonus=(s,net=network(s))=>Math.max(0,Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)-1)*CFG.shopBonus;
 const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
 function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.

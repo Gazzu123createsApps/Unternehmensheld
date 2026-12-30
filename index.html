@@ -216,7 +216,7 @@ function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{s
    ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:S.recipe[i]===id},`${g.name} (${g.price} €)`)));
   return el('label',{},`Zutat ${i+1} für ${S.prodName}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'));
  if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
- parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Aufschlag dieses Ladens: +${(b.level-1)*C.shopBonus} %, mit jeder Stufe ${C.shopBonus} % mehr.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
+ parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
  if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
  parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
   btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
@@ -236,6 +236,7 @@ function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
  return[el('h2',{},S.name),el('p',{},S.idea),
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
+  el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
 function show(){
