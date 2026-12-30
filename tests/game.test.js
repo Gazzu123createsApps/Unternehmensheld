@@ -42,3 +42,18 @@ test('20 Ereignisse mit 2-3 erlaubten Antworten, ohne {raw}',()=>{assert.equal(E
 test('Speicherstand: kaputt abgelehnt, alt wird neu begonnen',()=>{for(const x of[null,'{','{}','{"v":2,"name":"a","idea":"b","prodName":"c","money":"viel"}'])assert.equal(G.load(x,T),null);
   assert.ok(G.load(JSON.stringify(neu()),T));
   const old=G.load('{"v":1,"name":"Alt","idea":"I","prodName":"Brot","money":99}',T);assert.equal(old.name,'Alt');assert.equal(old.money,50000);assert.ok(old.reset)});
+test('Land kaufen: nur angrenzend, 10000, erstes mit Dorf',()=>{const s=neu();assert.ok(!G.buyLand(s,'5,5'));assert.ok(G.buyLand(s,'2,0'));assert.equal(s.money,40000);
+  assert.ok(s.lands[0].village);assert.equal(G.ground(s,'14,2'),'village');assert.ok(!G.build(s,'14,2','house'));assert.ok(G.forSale(s).includes('3,0'));assert.equal(G.ground(s,'30,30'),null);
+  assert.ok(G.load(JSON.stringify(s),T))});
+test('Weg vom Lager zum Dorf: Waren werden automatisch verkauft',()=>{const s=rich();G.buyLand(s,'2,0');
+  G.build(s,'10,8','store');assert.equal(G.connected(s).length,0);
+  // Weg: vom Lager hoch zur festen Straße gibt es schon nicht, also selbst legen
+  for(const k of['11,8','11,7'])G.buildRoad(s,k);
+  s.inv={brot:100,holz:50};G.advance(s,T+60e3);assert.equal(s.inv.brot,100);
+  // ein Stück Land ohne Teich nehmen, damit die Strecke frei ist
+  const dry=()=>[...Array(36)].every((_,i)=>G.ground(s,(12+i%6)+','+Math.floor(i/6))!=='water');
+  for(s.seed=1;!dry();s.seed++);
+  for(const k of['11,5','12,5','13,5','14,5','14,4'])assert.ok(G.buildRoad(s,k),k);
+  assert.deepEqual(G.connected(s),['2,0']);const m=s.money;G.advance(s,T+2*60e3);
+  assert.equal(s.inv.brot,50);assert.equal(s.inv.holz,50);assert.equal(s.money-m,50*G.price(s,'brot',T));assert.ok(s.sold>0)});
+test('Alter Spielstand ohne Land und Wege bleibt erhalten',()=>{const s=neu();delete s.lands;delete s.roads;delete s.seed;delete s.sold;s.money=123;const n=G.load(JSON.stringify(s),T);assert.equal(n.money,123);assert.deepEqual(n.lands,[])});

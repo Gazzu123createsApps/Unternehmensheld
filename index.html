@@ -25,7 +25,8 @@ button.alt{background:var(--slate)}button.danger{background:var(--roof)}
 .row>button{flex:0 0 72px}
 nav button{font-size:13px;padding:12px 4px;flex:1;background:var(--paper);color:var(--ink)}
 nav button[aria-pressed=true]{background:#ffd873}
-#sell{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
+#done[hidden]{display:none}
+#sell,#done{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
 #sheet{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));max-height:60%;overflow:auto;background:var(--paper);border-top:4px solid var(--wood);border-radius:18px 18px 0 0;padding:16px;display:grid;gap:10px;align-content:start}
 #sheet[hidden]{display:none}
 @media(min-width:700px){#sheet{left:50%;right:auto;width:600px;transform:translateX(-50%)}}
@@ -61,6 +62,7 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
  <div><b id="hWork"></b><span>Arbeiter</span></div>
 </header>
 <button id="sell">Alles verkaufen</button>
+<button id="done" hidden>Wegbau: Felder antippen. Fertig</button>
 <section id="sheet" hidden></section>
 <nav>
  <button data-tab="map" aria-pressed="true">Karte</button>
@@ -85,7 +87,8 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
 const eur=n=>Math.floor(n).toLocaleString('de-DE')+' €';
-let S=null,tab='map',selected=null,island=null,islandKey='';
+let S=null,tab='map',selected=null,landSel=null,roadMode=false;
+const pieces=new Map(); // fertig gezeichnete Landstücke
 try{S=UH.load(localStorage.getItem(KEY),Date.now())}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
 let toastTimer;
@@ -100,14 +103,20 @@ const btn=(text,fn,cls='',disabled=false)=>el('button',{type:'button',className:
 // --- Karte ---
 const cv=$('map'),g=cv.getContext('2d');
 let view={s:1,x:0,y:0},vw=0,vh=0;
+const START={seed:1,lands:[],roads:{},buildings:{}};
+const chunks=s=>['0,0','1,0','0,1','1,1',...s.lands.map(l=>l.c)];
+const middle=c=>{const[x,y]=UH.xy(c);return UHMap.corners(x*6+3,y*6+3)[0]};
+function bounds(){const s=S||START,m=[...chunks(s),...(S?UH.forSale(S):[])].map(middle),xs=m.map(p=>p[0]),ys=m.map(p=>p[1]);
+ return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}}
+const minZoom=()=>{const b=bounds();return Math.max(.12,Math.min(vw/1000,vw/(b.x1-b.x0+500)))};
 function resize(){const d=devicePixelRatio||1;vw=innerWidth;vh=innerHeight;cv.width=vw*d;cv.height=vh*d;
- const s=Math.max(vw/880,Math.min(.9,vh/900));view={s,x:vw/2-460*s,y:vh/2-312*s};paint()}
-function clampView(){view.s=Math.max(vw/1000,Math.min(2.6,view.s));
- const cx=Math.max(80,Math.min(840,(vw/2-view.x)/view.s)),cy=Math.max(90,Math.min(540,(vh/2-view.y)/view.s));
+ const s=Math.max(vw/880,Math.min(.9,vh/900));view={s,x:vw/2,y:vh/2-216*s};paint()}
+function clampView(){view.s=Math.max(minZoom(),Math.min(2.6,view.s));const b=bounds(),
+ cx=Math.max(b.x0-200,Math.min(b.x1+200,(vw/2-view.x)/view.s)),cy=Math.max(b.y0-150,Math.min(b.y1+150,(vh/2-view.y)/view.s));
  view.x=vw/2-cx*view.s;view.y=vh/2-cy*view.s}
-function paint(){const d=devicePixelRatio||1,dark=night();
- const key=dark+JSON.stringify(S?S.buildings:{});
- if(key!==islandKey){island=UHMap.render(S?S.buildings:{},dark);islandKey=key}
+const outline=(pts,fill,stroke,width,dash=[])=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();
+ g.fillStyle=fill;g.fill();g.setLineDash(dash);g.strokeStyle=stroke;g.lineWidth=width;g.stroke();g.setLineDash([])};
+function paint(){const d=devicePixelRatio||1,dark=night(),s=S||START;
  g.setTransform(d,0,0,d,0,0);
  const sky=g.createLinearGradient(0,0,0,vh);(dark?['#0e1440','#2b2d6e','#6a4a86']:['#8fd3f8','#cdeefd','#fff6e4']).forEach((c,i)=>sky.addColorStop(i/2,c));
  g.fillStyle=sky;g.fillRect(0,0,vw,vh);
@@ -115,13 +124,20 @@ function paint(){const d=devicePixelRatio||1,dark=night();
   g.fillStyle='#fbf4d4';g.beginPath();g.arc(vw-50,130,22,0,7);g.fill()}
  else for(const[x,y]of[[.15,.2],[.8,.26],[.3,.8]]){g.fillStyle='#ffffffcc';for(const[dx,dy,r]of[[0,0,18],[22,-8,23],[46,0,16]]){g.beginPath();g.arc(vw*x+dx,vh*y+dy,r,0,7);g.fill()}}
  g.translate(view.x,view.y);g.scale(view.s,view.s);
- g.drawImage(island,0,0,UHMap.WW,UHMap.WH);
- if(selected){const p=UHMap.corners(...selected.split(',').map(Number));g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();
-  g.fillStyle='#ffd87366';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke()}}
+ const seen=p=>{const x=p[0]*view.s+view.x,y=p[1]*view.s+view.y,m=400*view.s;return x>-m&&x<vw+m&&y>-m&&y<vh+m};
+ // von hinten nach vorne zeichnen
+ for(const c of chunks(s).sort((a,b)=>UH.xy(a)[0]+UH.xy(a)[1]-UH.xy(b)[0]-UH.xy(b)[1])){if(!seen(middle(c))){pieces.delete(c);continue}
+  const[cx,cy]=UH.xy(c),key=UHMap.stamp(s,cx,cy,dark);let piece=pieces.get(c);
+  if(!piece||piece.key!==key){piece={key,...UHMap.render(s,cx,cy,dark)};pieces.set(c,piece)}
+  g.drawImage(piece.img,piece.x,piece.y,piece.w,piece.h)}
+ if(S)for(const c of UH.forSale(S)){const[cx,cy]=UH.xy(c),[x,y]=middle(c);
+  outline(UHMap.corners(cx*6,cy*6,6),c===landSel?'#ffd87388':'#ffffff22','#ffffffaa',3,[12,10]);
+  g.fillStyle='#24303d';g.font='bold 26px system-ui';g.textAlign='center';g.fillText('+ '+eur(C.landCost),x,y+8)}
+ if(selected)outline(UHMap.corners(...UH.xy(selected)),'#ffd87366','#fff',3)}
 // Ein Finger schiebt, zwei Finger vergrößern, kurzes Tippen wählt ein Feld.
 const fingers=new Map();let moved=0,frame=0;
 const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
-function zoom(f,px,py){const s=Math.max(vw/1000,Math.min(2.6,view.s*f)),k=s/view.s;view={s,x:px-(px-view.x)*k,y:py-(py-view.y)*k};clampView();redraw()}
+function zoom(f,px,py){const s=Math.max(minZoom(),Math.min(2.6,view.s*f)),k=s/view.s;view={s,x:px-(px-view.x)*k,y:py-(py-view.y)*k};clampView();redraw()}
 cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}if(!fingers.size)moved=0;fingers.set(e.pointerId,[e.clientX,e.clientY])});
 cv.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old)return;const now=[e.clientX,e.clientY];
  const other=[...fingers].find(([id])=>id!==e.pointerId);fingers.set(e.pointerId,now);
@@ -129,9 +145,14 @@ cv.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old
   view.x+=(now[0]-old[0])/2;view.y+=(now[1]-old[1])/2;if(a>0)zoom(b/a,(now[0]+o[0])/2,(now[1]+o[1])/2)}
  else{moved+=Math.hypot(now[0]-old[0],now[1]-old[1]);if(moved>8){view.x+=now[0]-old[0];view.y+=now[1]-old[1];clampView();redraw()}}});
 cv.addEventListener('pointerup',e=>{if(!fingers.delete(e.pointerId)||fingers.size||moved>8)return;
- const key=UHMap.tileAt((e.clientX-view.x)/view.s,(e.clientY-view.y)/view.s);
- if(!S||!key){selected=null}else if(!S.buildings[key]&&!UH.ground(key)){selected=null;toast('Hier kann man nicht bauen.')}else selected=key;
- tab='map';show();reveal()});
+ if(S)tap(UHMap.tileAt((e.clientX-view.x)/view.s,(e.clientY-view.y)/view.s))});
+function tap(key){const g=UH.ground(S,key);selected=null;landSel=null;
+ if(roadMode){if(UH.buildRoad(S,key))save();else if(S.roads[key]){UH.removeRoad(S,key);save()}
+  else toast(S.money<C.roadCost?'Dafür reicht dein Geld nicht.':'Hier passt kein Weg hin.');show();return}
+ if(!g){if(UH.forSale(S).includes(UH.chunkOf(key)))landSel=UH.chunkOf(key)}
+ else if(g==='water'||g==='road')toast(g==='water'?'Das ist Wasser.':'Das ist die Straße. Wege kannst du hier anschließen.');
+ else selected=key;
+ tab='map';show();reveal()}
 // Schiebt das gewählte Feld über das Menü.
 function reveal(){if(!selected)return;const q=UHMap.corners(...selected.split(',').map(Number))[2],bottom=view.y+q[1]*view.s,top=$('sheet').getBoundingClientRect().top;
  if(bottom>top-8){const d=bottom-top+8;view.y-=d;lift+=d;redraw()}}
@@ -159,12 +180,12 @@ function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
  return`aus ${parts.join(' und ')} werden ${num(out)} ${gn(b.makes)} pro Minute`}
 // Welche Liste im Baumenü gerade aufgeklappt ist.
 let openGroup=null;
-function buildSheet(close){const forestTile=UH.ground(selected)==='forest';
- const option=([id,d])=>{const here=UH.fits(id,selected),x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',!here||S.money<d.cost);
+function buildSheet(close){const forestTile=UH.ground(S,selected)==='forest';
+ const option=([id,d])=>{const here=UH.fits(S,id,selected),x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',!here||S.money<d.cost);
   const hint=here?'':d.where==='shore'?'Nur auf Feldern direkt am Wasser. ':'Nur auf Waldfeldern. ';
   x.replaceChildren(el('span',{},d.name,el('small',{},hint+(d.text||d.makes.map(gn).join(', '))+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x};
  // Wald- und Wasser-Gebäude stehen immer in der Liste, damit man sie findet.
- const all=Object.entries(C.buildings).filter(([id,d])=>UH.fits(id,selected)||!forestTile&&d.where!=='grass');
+ const all=Object.entries(C.buildings).filter(([id,d])=>UH.fits(S,id,selected)||!forestTile&&d.where!=='grass');
  // Grundstoff-Gebäude brauchen keine Zutaten.
  const isRaw=([,d])=>d.makes&&d.makes[0]!=='own'&&!C.goods[d.makes[0]].in;
  const isMaker=([,d])=>d.makes&&d.makes[0]!=='own'&&!!C.goods[d.makes[0]].in;
@@ -172,8 +193,19 @@ function buildSheet(close){const forestTile=UH.ground(selected)==='forest';
   const x=el('details',{open:openGroup===id||forestTile},el('summary',{},`${title} (${list.length})`),el('div',{className:'options'},...list.map(option)));
   x.ontoggle=()=>{if(x.open){openGroup=id;for(const o of $('sheet').querySelectorAll('details'))if(o!==x)o.open=false}else if(openGroup===id)openGroup=null};return x};
  return[el('h2',{},forestTile?'Waldfeld':'Was willst du bauen?'),group('raw','Grundstoffe',all.filter(isRaw)),group('make','Verarbeitung',all.filter(isMaker)),
-  ...all.filter(e=>!isRaw(e)&&!isMaker(e)).map(option),close]}
+  ...all.filter(e=>!isRaw(e)&&!isMaker(e)).map(option),
+  btn(`Weg bauen (${eur(C.roadCost)} pro Feld)`,()=>{roadMode=true;UH.buildRoad(S,selected);selected=null;act()},'alt',S.money<C.roadCost),close]}
+function landSheet(){return[el('h2',{},'Neues Land'),el('p',{},`6 × 6 Felder für ${eur(C.landCost)}. Manchmal gibt es dort ein Dorf.`),
+ btn(`Land kaufen (${eur(C.landCost)})`,()=>{if(UH.buyLand(S,landSel)){const v=S.lands[S.lands.length-1].village;toast(v?'Gekauft. Hier gibt es ein Dorf!':'Neues Land gekauft');landSel=null;act()}},'',S.money<C.landCost),
+ btn('Schließen',()=>{landSel=null;show()},'alt')]}
+function villageSheet(close){const c=UH.chunkOf(selected),on=UH.connected(S).includes(c);
+ return[el('h2',{},on?'Dorf (verbunden)':'Dorf (noch nicht verbunden)'),
+  el('p',{},on?`Das Dorf kauft bis zu ${C.villageBuys*10} Waren pro Minute, die teuersten zuerst.`:'Baue ein Lager und lege Wege vom Lager bis an das Dorf. Dann kauft es automatisch ein.'),
+  el('p',{},'Es kauft: '+UH.consumer.map(gn).join(', ')+'. Waren, die deine Fabriken als Zutat brauchen, bleiben im Lager.'),
+  el('p',{},`Alle Dörfer zusammen haben dir ${eur(S.sold)} gezahlt.`),close]}
 function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
+ if(UH.ground(S,selected)==='village')return villageSheet(close);
+ if(S.roads[selected])return[el('h2',{},'Weg'),btn(`Entfernen (+${eur(C.roadCost/2)})`,()=>{UH.removeRoad(S,selected);selected=null;act()},'danger'),close];
  if(!b)return buildSheet(close);
  const d=C.buildings[b.type],up=UH.upgradeCost(b),parts=[el('h2',{},`${d.name} ${'★'.repeat(b.level)}`)];
  if(d.makes&&b.type!=='own')parts.push(el('p',{},'Was soll hier entstehen?'),el('div',{className:'pick'},...d.makes.map(m=>{
@@ -201,18 +233,19 @@ function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
-  btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;selected=null;tab='map';show()}},'danger')]}
+  btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
 function show(){
  $('start').hidden=!!S;header();
  for(const b of document.querySelectorAll('nav button')){b.setAttribute('aria-pressed',b.dataset.tab===tab);
   if(b.dataset.tab==='events')b.textContent='Ereignisse'+(S&&S.queue.length?` (${S.queue.length})`:'')}
  const sheet=$('sheet');let parts=null;
- if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
- sheet.hidden=!parts;$('sell').hidden=!!parts;
+ if(S&&landSel&&tab==='map')parts=landSheet();else if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
+ sheet.hidden=!parts;$('sell').hidden=!!parts||roadMode;$('done').hidden=!!parts||!roadMode;
  if(parts){const top=sheet.scrollTop;sheet.replaceChildren(...parts);sheet.scrollTop=top}
  else{view.y+=lift;lift=0}
  redraw()}
-for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;show()};
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;landSel=null;roadMode=false;show()};
+$('done').onclick=()=>{roadMode=false;show()};
 $('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
