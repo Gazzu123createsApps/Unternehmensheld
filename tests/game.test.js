@@ -81,3 +81,10 @@ test('Alle Skripte tragen dieselbe Versionsnummer',()=>{const fs=require('fs'),r
   const page=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),v=page[0].split('?v=')[1];
   assert.ok(v);for(const f of page){assert.ok(f.endsWith('?v='+v),f);assert.ok(read('sw.js').includes("'"+f+"'"),f)}});
 test('Laden-Aufschlag hoechstens +100 %',()=>{const s=rich();wire(s);for(let x=0;x<8;x++){delete s.roads[x+',3'];G.build(s,x+',3','shop');G.upgrade(s,x+',3');G.upgrade(s,x+',3')}assert.equal(G.shopBonus(s),100)});
+test('Mehrere eigene Produkte: eigene Zutaten, Preise, Speichern',()=>{const s=rich();G.build(s,'3,3','own');
+  const id=G.addProduct(s,' Zauberkiste ');assert.equal(id,'own2');assert.equal(G.addProduct(s,'zauberkiste'),null);assert.equal(G.addProduct(s,' '),null);
+  assert.ok(G.setRecipe(s,0,'brot',id));assert.ok(G.setRecipe(s,1,'kaese',id));assert.deepEqual(s.recipe,['bretter','stoff']);assert.ok(G.setMakes(s,'3,3',id));
+  s.inv={brot:10,kaese:10};staff(s);wire(s);G.advance(s,T+M6);assert.ok(s.inv.own2>0);assert.equal(G.goodName(s,id),'Zauberkiste');
+  assert.equal(G.price(s,id,T),Math.round((G.CFG.goods.brot.price+G.CFG.goods.kaese.price)*2.6));
+  const l=G.load(JSON.stringify(s),T);assert.ok(l);assert.equal(l.buildings['3,3'].makes,'own2');
+  for(const n of['a','b','c'])assert.ok(G.addProduct(s,n));assert.equal(G.addProduct(s,'d'),null)});

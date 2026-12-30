@@ -91,10 +91,10 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=4"></script>
-<script src="events.js?v=4"></script>
-<script src="map.js?v=4"></script>
-<script src="cloud.js?v=4"></script>
+<script src="game.js?v=5"></script>
+<script src="events.js?v=5"></script>
+<script src="map.js?v=5"></script>
+<script src="cloud.js?v=5"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -186,7 +186,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e
 function header(){if(!S)return;
  $('hKurs').hidden=!user;if(user)$('hKurs').textContent=kurs?'Kursheld-Geld: '+eur(kurs.cash):'Kursheld-Geld: noch keins';$('hMoney').textContent=eur(S.money);
  $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
- $('hProd').textContent=num(UH.amount(S,'own'));$('lProd').textContent=S.prodName;
+ const own=UH.ownIds(S);$('hProd').textContent=num(own.reduce((n,id)=>n+UH.amount(S,id),0));$('lProd').textContent=own.length>1?'Eigene Produkte':S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
  const sum=UH.sellTotal(S,Date.now());$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.canSell(S)?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
 function act(){save();show()}
@@ -199,6 +199,11 @@ function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
  if(!need.length)return`${num(out)} ${gn(b.makes)} pro Minute`;
  const parts=need[0]===need[1]?[`${num(out*2)} ${gn(need[0])}`]:need.map(id=>`${num(out)} ${gn(id)}`);
  return`aus ${parts.join(' und ')} werden ${num(out)} ${gn(b.makes)} pro Minute`}
+// Einmal gebaut, damit beim Neuzeichnen nichts Getipptes verloren geht.
+const invent=(()=>{const name=el('input',{maxLength:20,placeholder:'Name, z. B. Zauberkiste'});
+ return el('form',{className:'account',onsubmit:e=>{e.preventDefault();const id=UH.addProduct(S,name.value);
+  if(!id){toast('Gib einen neuen Namen ein.');return}UH.setMakes(S,selected,id);name.value='';toast('Neues Produkt erfunden');act()}},
+  el('label',{},'Neues Produkt erfinden',name),el('button',{},'Erfinden'))})();
 // Welche Liste im Baumenü gerade aufgeklappt ist.
 let openGroup=null;
 function buildSheet(close){const forestTile=UH.ground(S,selected)==='forest';
@@ -231,16 +236,19 @@ function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{s
  const d=C.buildings[b.type],up=UH.upgradeCost(b),parts=[el('h2',{},`${d.name} ${'★'.repeat(b.level)}`)];
  if(d.makes&&b.type!=='own')parts.push(el('p',{},'Was soll hier entstehen?'),el('div',{className:'pick'},...d.makes.map(m=>{
   const x=btn(gn(m),()=>{UH.setMakes(S,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
- if(b.type==='own')parts.push(...[0,1].map(i=>{const sel=el('select',{onchange:e=>{if(!UH.setRecipe(S,i,e.target.value))toast('Nimm zwei verschiedene Waren.');act()}},
-   ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:S.recipe[i]===id},`${g.name} (${g.price} €)`)));
-  return el('label',{},`Zutat ${i+1} für ${S.prodName}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'));
+ if(b.type==='own'){const own=UH.ownIds(S),now=b.makes;
+  parts.push(el('p',{},'Welches Produkt soll hier entstehen?'),el('div',{className:'pick'},...own.map(id=>{const x=btn(gn(id),()=>{UH.setMakes(S,selected,id);act()});x.setAttribute('aria-pressed',now===id);return x})),
+   ...[0,1].map(i=>{const sel=el('select',{onchange:e=>{if(!UH.setRecipe(S,i,e.target.value,now))toast('Nimm zwei verschiedene Waren.');act()}},
+     ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:UH.product(S,now).recipe[i]===id},`${g.name} (${g.price} €)`)));
+    return el('label',{},`Zutat ${i+1} für ${gn(now)}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'),
+   own.length<C.maxProducts?invent:el('p',{},`Mehr als ${C.maxProducts} eigene Produkte gehen nicht.`))}
  if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
  parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr, höchstens +${C.shopMax} %.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
  if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
  parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
   btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
  return parts}
-function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C.goods),'own'].filter(id=>UH.amount(S,id));
+function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C.goods),...UH.ownIds(S)].filter(id=>UH.amount(S,id));
  const open=UH.canSell(S);
  return[el('h2',{},'Dein Lager'),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(S))} Stück hinein.`),
   ...(ids.length?ids.map(id=>{const n=UH.amount(S,id);return el('div',{className:'good'},

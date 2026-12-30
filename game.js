@@ -2,7 +2,7 @@
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
-const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,size:12,maxLevel:3,
+const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,maxProducts:5,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
   chunk:6,landCost:10000,shopCost:4000,roadCost:200,villageBuys:5};
 // Diese Waren kaufen Dörfer.
@@ -123,13 +123,17 @@ const needed=(s,plan=working(s))=>plan.reduce((n,b)=>n+buildings[b.type].workers
 const invested=b=>buildings[b.type].cost*(1+[0,0,1,3][b.level]);
 const upgradeCost=b=>b.level<CFG.maxLevel?buildings[b.type].cost*b.level:null;
 
-const goodName=(s,id)=>id==='own'?s.prodName:goods[id].name;
+// Eigene Produkte: das erste heißt 'own' (vom Gründen), weitere 'own2', 'own3' …
+const ownIds=s=>['own',...(s.products||[]).map((p,i)=>'own'+(i+2))];
+const isOwn=id=>/^own\d*$/.test(id);
+const product=(s,id)=>id==='own'?{name:s.prodName,recipe:s.recipe}:(s.products||[])[+id.slice(3)-2];
+const goodName=(s,id)=>isOwn(id)?product(s,id).name:goods[id].name;
 // Dein Produkt ist so viel wert wie seine beiden Zutaten, mal 2,6.
-const basePrice=(s,id)=>id==='own'?Math.round((goods[s.recipe[0]].price+goods[s.recipe[1]].price)*CFG.ownValue):goods[id].price;
+const basePrice=(s,id)=>{if(!isOwn(id))return goods[id].price;const[a,b]=product(s,id).recipe;return Math.round((goods[a].price+goods[b].price)*CFG.ownValue)};
 const price=(s,id,now)=>Math.round(basePrice(s,id)*(s.boost&&now<s.boost.until?1+s.boost.pct/100:1));
 const amount=(s,id)=>Math.floor((s.inv[id]||0)+1e-9);
 const value=s=>s.money+s.lands.length*CFG.landCost+Object.keys(s.roads).length*CFG.roadCost+list(s).reduce((n,b)=>n+invested(b),0)+Object.keys(s.inv).reduce((n,id)=>n+amount(s,id)*basePrice(s,id),0);
-const inputs=(s,makes)=>makes==='own'?s.recipe:goods[makes].in||[];
+const inputs=(s,makes)=>isOwn(makes)?product(s,makes).recipe:goods[makes].in||[];
 const used=s=>new Set(list(s).flatMap(b=>b.makes?inputs(s,b.makes):[]));
 
 function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require('./events.js'):[]);
@@ -141,20 +145,26 @@ function addEvent(s){const id=pick(s);if(!id)return;s.queue.push(id);s.seen=[...
 function newGame(info,now){const s={v:2,name:info.name,idea:info.idea,prodName:info.product,recipe:['bretter','stoff'],money:CFG.start,
     buildings:{},lands:[],roads:{},seed:Math.floor(Math.random()*1e9),sold:0,workers:0,inv:{},last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null};addEvent(s);return s}
 
+const canMake=(s,type,makes)=>type==='own'?ownIds(s).includes(makes):!!buildings[type].makes&&buildings[type].makes.includes(makes);
 function build(s,key,type){const b=buildings[type];
   if(!b||!fits(s,type,key)||s.buildings[key]||s.money<b.cost)return false;
   s.money-=b.cost;s.buildings[key]={type,level:1,makes:b.makes?b.makes[0]:null};return true}
 function upgrade(s,key){const b=s.buildings[key],c=b&&upgradeCost(b);if(!c||s.money<c)return false;s.money-=c;b.level++;return true}
-function setMakes(s,key,makes){const b=s.buildings[key];if(!b||!buildings[b.type].makes||!buildings[b.type].makes.includes(makes))return false;b.makes=makes;return true}
-function setRecipe(s,i,id){if((i!==0&&i!==1)||!goods[id]||s.recipe[1-i]===id)return false;
-  if(s.recipe[i]!==id){s.recipe[i]=id;delete s.inv.own}return true}
+function setMakes(s,key,makes){const b=s.buildings[key];if(!b||!canMake(s,b.type,makes))return false;b.makes=makes;return true}
+function setRecipe(s,i,id,own='own'){const p=product(s,own);if(!p||(i!==0&&i!==1)||!goods[id]||p.recipe[1-i]===id)return false;
+  if(p.recipe[i]!==id){p.recipe[i]=id;delete s.inv[own]}return true}
+// Erfindet ein neues eigenes Produkt und gibt seine Kennung zurück.
+function addProduct(s,name){name=String(name).trim().slice(0,20);const ids=ownIds(s);
+  if(!name||ids.length>=CFG.maxProducts||ids.some(id=>goodName(s,id).toLowerCase()===name.toLowerCase()))return null;
+  (s.products=s.products||[]).push({name,recipe:['bretter','stoff']});return'own'+(ids.length+1)}
 function trim(s){for(const id in s.inv)s.inv[id]=Math.min(s.inv[id],cap(s))}
 function demolish(s,key){const b=s.buildings[key];if(!b)return false;
   s.money+=invested(b)/2;delete s.buildings[key];s.workers=Math.min(s.workers,beds(s));trim(s);return true}
 function hire(s,d){s.workers=Math.max(0,Math.min(beds(s),s.workers+d));return s.workers}
 
 // Eine Spielminute: erst Grundstoffe, dann Weiterverarbeitung in Zutaten-Reihenfolge.
-const order=[...Object.keys(goods),'own'];
+// Eigene Produkte kommen zuletzt, weil sie nur aus anderen Waren bestehen.
+const order=Object.keys(goods),rank=id=>isOwn(id)?order.length:order.indexOf(id);
 function minute(s,plan){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)return;s.money-=wage;
   const n=needed(s,plan),f=n?Math.min(1,s.workers/n):0,max=cap(s),inv=s.inv;
   for(const{makes,level}of plan){const need=inputs(s,makes),free=Math.max(0,max-(inv[makes]||0));
@@ -169,7 +179,7 @@ function villagesBuy(s,shop,now){let left=shop.count*CFG.villageBuys;if(!left)re
 // Welche Gebäude arbeiten gerade wirklich? (für die Bewegungen auf der Karte)
 function active(s,net=network(s)){const out=new Set();
   if(s.workers&&s.money>=s.workers*CFG.wage/60){
-    const todo=Object.keys(s.buildings).filter(k=>s.buildings[k].makes&&linked(s,k,net)).sort((a,b)=>order.indexOf(s.buildings[a].makes)-order.indexOf(s.buildings[b].makes));
+    const todo=Object.keys(s.buildings).filter(k=>s.buildings[k].makes&&linked(s,k,net)).sort((a,b)=>rank(s.buildings[a].makes)-rank(s.buildings[b].makes));
     const fresh=new Set(),need=used(s);
     for(const k of todo){const m=s.buildings[k].makes;
       if(((s.inv[m]||0)<cap(s)-1e-9||need.has(m))&&inputs(s,m).every(id=>(s.inv[id]||0)>1e-9||fresh.has(id))){out.add(k);fresh.add(m)}}}
@@ -180,8 +190,8 @@ function active(s,net=network(s)){const out=new Set();
 function advance(s,now){
   if(now<s.last){s.last=now;s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);return}
   const passed=Math.floor((now-s.last)/CFG.step),max=CFG.maxAway/CFG.step,n=Math.min(passed,max);
-  const plan=working(s).sort((a,b)=>order.indexOf(a.makes)-order.indexOf(b.makes));
-  const u=used(s),shop={count:connected(s).length,goods:consumer.filter(id=>(id!=='own'||list(s).some(b=>b.type==='own'))&&!u.has(id))};
+  const plan=working(s).sort((a,b)=>rank(a.makes)-rank(b.makes));
+  const u=used(s),shop={count:connected(s).length,goods:[...consumer.filter(id=>id!=='own'),...ownIds(s)].filter(id=>!u.has(id))};
   shop.goods.sort((a,b)=>basePrice(s,b)-basePrice(s,a));
   for(let i=0;i<n;i++){minute(s,plan);villagesBuy(s,shop,s.last+(i+1)*CFG.step)}
   s.last=passed>max?now:s.last+passed*CFG.step;
@@ -212,13 +222,14 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(s.v===1){const n=newGame({name:s.name,idea:s.idea,product:s.prodName},now);n.reset=true;return n}
   if(s.v!==2||![s.money,s.workers,s.last,s.eventAt].every(num)||!s.buildings||!s.inv||!Array.isArray(s.queue)||!Array.isArray(s.seen))return null;
   if(!Array.isArray(s.recipe)||s.recipe.length!==2||!s.recipe.every(id=>goods[id]))return null;
-  if(!Object.entries(s.inv).every(([id,v])=>(goods[id]||id==='own')&&num(v)))return null;
+  if(s.products&&!(Array.isArray(s.products)&&s.products.length<CFG.maxProducts&&s.products.every(p=>p&&str(p.name)&&Array.isArray(p.recipe)&&p.recipe.length===2&&p.recipe.every(id=>goods[id]))))return null;
+  if(!Object.entries(s.inv).every(([id,v])=>(goods[id]||ownIds(s).includes(id))&&num(v)))return null;
   s.lands=s.lands||[];s.roads=s.roads||{};s.seed=s.seed||1;s.sold=s.sold||0;
   if(!Array.isArray(s.lands)||!s.lands.every(l=>l&&str(l.c))||!num(s.sold)||!num(s.seed))return null;
-  if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?buildings[b.type].makes.includes(b.makes):!b.makes)))return null;
+  if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?canMake(s,b.type,b.makes):!b.makes)))return null;
   return s}catch(e){return null}}
 
 const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
-  newGame,build,upgrade,setMakes,setRecipe,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
+  newGame,build,upgrade,setMakes,setRecipe,addProduct,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);
