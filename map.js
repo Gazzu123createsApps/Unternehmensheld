@@ -3,7 +3,7 @@
 const W=72,H=36,S=2,N=6;
 // Zeichnet ein Stück Land (6 x 6 Felder) auf eine eigene Leinwand.
 function render(s,cx,cy,night){
-const x0=cx*N,y0=cy*N,at=s.buildings,ok=UH.connected(s);
+const x0=cx*N,y0=cy*N,at=s.buildings,ok=UH.connected(s),net=UH.network(s);
 const box0={x:(x0-y0-N)*W/2-70,y:(x0+y0)*H/2-140};box0.w=N*W+140;box0.h=N*H+200;
 const OX=-box0.x,OY=-box0.y,WW=box0.w,WH=box0.h;
 const key=(x,y)=>x+','+y,gr=(x,y)=>UH.ground(s,key(x,y)),water=(x,y)=>gr(x,y)==='water',road=(x,y)=>UH.isRoad(s,key(x,y));
@@ -97,6 +97,8 @@ const B={
  drinks(x,y){hall(x,y,{wall:bricks(),roof:red(),x1:.7,win:[.1,.7]});for(const[a,b]of[[.83,.4],[.83,.66],[.72,.9]]){const[p,q]=P(x+a,y+b);poly([[p-8,q],[p-8,q-18],[p+8,q-18],[p+8,q]],'#a9713f');dot(p,q,8,3.5,'#a9713f');dot(p,q-18,8,3.5,'#d3a56d');c.fillStyle='#5b3d2a';c.fillRect(p-8,q-13,16,2);c.fillRect(p-8,q-5,16,2)}},
  refinery(x,y){ground(x,y,'#8f8f94');for(const[a,b,h]of[[.28,.28,40],[.66,.3,28],[.3,.7,24]]){const[p,q]=P(x+a,y+b);poly([[p-13,q],[p-13,q-h],[p+13,q-h],[p+13,q]],'#b9c4ce');poly([[p+3,q],[p+3,q-h],[p+13,q-h],[p+13,q]],'#8d99a6');dot(p,q,13,6,'#8d99a6');dot(p,q-h,13,6,'#e4ebf1')}box(x+.66,y+.66,x+.76,y+.76,0,64,T.brickA,T.brickS,'#3a2c28');smoke(...P(x+.71,y+.71,70))},
  goldsmith(x,y){hall(x,y,{wall:plast(),roof:slate(),h:28,win:[.1,.68]});const[p,q]=P(x+.5,y+.82,30);poly([[p,q-9],[p+9,q-2],[p,q+10],[p-9,q-2]],'#ffd34a');poly([[p,q-9],[p+9,q-2],[p-9,q-2]],'#fff0a8')},
+ shop(x,y){box(x+.16,y+.2,x+.84,y+.6,0,26,T.wood,T.woodS,'#c6935d');for(let i=0;i<6;i++){const a=x+.14+i*.12;poly([P(a,y+.55,30),P(a+.12,y+.55,30),P(a+.12,y+.92,19),P(a,y+.92,19)],i%2?'#fff':'#d8342c')}
+  for(const a of[.15,.85]){const[p,q]=P(x+a,y+.9);c.fillStyle='#5b3d2a';c.fillRect(p-1.5,q-19,3,19)}box(x+.22,y+.7,x+.78,y+.84,0,9,T.wood,T.woodS,'#e0b277');['#e8623a','#f6d35b','#86c44a','#e23b4e'].forEach((col,i)=>{const[p,q]=P(x+.3+i*.14,y+.77,11);dot(p,q,4,3.5,col)})},
  own(x,y){box(x+.08,y+.3,x+.92,y+.9,0,30,T.brickA,T.brickS);box(x+.1,y+.08,x+.3,y+.28,0,68,T.brickA,T.brickS,'#3a2c28');const s=P(x+.2,y+.18,74);
   for(let i=0;i<3;i++){const a=x+.08+i*.28;gable(a,y+.3,a+.28,y+.9,30,13,T.red,T.redS,T.brickS)}
   const a=P(x+.08,y+.9),b=P(x+.92,y+.9),e=P(x+.92,y+.3);for(const u of[.07,.3,.53,.76])windowAt(a,b,u,9,7,13);windowAt(b,e,.2,0,11,18,true);windowAt(b,e,.62,11,8,11);smoke(...s);
@@ -107,6 +109,8 @@ function village(x,y){const a=x-x0-2,b=y-y0-2;
   if(ok.includes(cx+','+cy)){const[p,q]=P(x+.48,y+.48,100);dot(p,q,10,10,'#b07d12');dot(p,q,8,8,'#ffd34a');c.fillStyle='#8a5a12';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText('€',p,q+4)}return}
  hall(x,y,{wall:(a+b)%2?plast():bricks(),roof:a?red():slate(),x0:.08,x1:.54,y0:.1,y1:.5,h:17,rh:12,win:[.1]});
  hall(x,y,{wall:plast(),roof:a?slate():red(),x0:.46,x1:.92,y0:.5,y1:.9,h:17,rh:12,win:[.1]})}
+// Rotes Zeichen: hier fehlt der Weg zum Lager.
+const warn=(x,y)=>{const[a,b]=P(x+.5,y+.5,88);dot(a,b,11,11,'#fff');dot(a,b,9,9,'#d8342c');c.fillStyle='#fff';c.font='bold 14px sans-serif';c.textAlign='center';c.fillText('!',a,b+5)};
 const stars=(x,y,n)=>{const[a,b]=P(x+.5,y+.5,70);for(let i=0;i<n;i++){const X=a+(i-(n-1)/2)*12;c.beginPath();for(let k=0;k<10;k++){const r=k%2?3:6.5,t=k*Math.PI/5-Math.PI/2;c.lineTo(X+Math.cos(t)*r,b+Math.sin(t)*r)}c.closePath();c.fillStyle='#ffd34a';c.strokeStyle='#8a5a12';c.lineWidth=1;c.stroke();c.fill()}};
 // Erdsockel nur dort, wo kein weiteres Land anschließt
 const soil=(a,b,side)=>{[[0,7,'#5c9a3a','#4d8431'],[7,22,'#a8713f','#8d5c33'],[22,36,'#7f5230','#6b4428'],[36,46,'#8d8378','#736a61']].forEach(([z0,z1,l,r])=>poly([[a[0],a[1]+z0],[b[0],b[1]+z0],[b[0],b[1]+z1],[a[0],a[1]+z1]],side?r:l));
@@ -131,7 +135,8 @@ const lamp=(x,y)=>{const[a,b]=P(x,y);c.strokeStyle='#2f3340';c.lineWidth=2.5;c.b
 for(let d=0;d<2*N;d++)for(let i=0;i<N;i++){if(d-i<0||d-i>=N)continue;const x=x0+i,y=y0+d-i,k=key(x,y),g=gr(x,y);seed=5000+(x+500)*131+(y+500)*17;
  if(g==='village')village(x,y);
  if(g==='forest'&&!at[k]&&!s.roads[k]){tree(x+.3,y+.3);tree(x+.75,y+.35);tree(x+.45,y+.75)}
- const h=at[k];if(h){B[h.type](x,y,h.makes);if(h.level>1)stars(x,y,h.level)}
+ const h=at[k];if(h){B[h.type](x,y,h.makes);if(h.level>1)stars(x,y,h.level);
+  if((h.makes||h.type==='shop')&&!UH.linked(s,k,net))warn(x,y)}
  if(g==='road'&&y===6&&x%3===1)lamp(x+.5,y+.92);}
 if(night){c.save();c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-atop';c.fillStyle='rgba(20,30,92,.55)';c.fillRect(0,0,isl.width,isl.height);
  c.globalCompositeOperation='source-over';c.drawImage(lc,0,0);c.restore()}
@@ -142,6 +147,7 @@ const corners=(x,y,n=1)=>[[x,y],[x+n,y],[x+n,y+n],[x,y+n]].map(([a,b])=>P0(a,b))
 const tileAt=(wx,wy)=>{const dx=wx/(W/2),dy=wy/(H/2);return Math.floor((dx+dy)/2)+','+Math.floor((dy-dx)/2)};
 // Ändert sich dieser Text, muss das Stück neu gezeichnet werden.
 function stamp(s,cx,cy,night){const c=cx+','+cy,mine=o=>Object.entries(o).filter(([k])=>UH.chunkOf(k)===c);
- return JSON.stringify([night,mine(s.buildings),mine(s.roads),UH.connected(s).includes(c),[[1,0],[0,1],[-1,0],[0,-1]].map(([a,b])=>UH.owned(s,(cx+a)+','+(cy+b)))])}
+ const net=UH.network(s);
+ return JSON.stringify([night,mine(s.buildings),mine(s.roads),mine(s.buildings).map(([k])=>UH.linked(s,k,net)),UH.connected(s).includes(c),[[1,0],[0,1],[-1,0],[0,-1]].map(([a,b])=>UH.owned(s,(cx+a)+','+(cy+b)))])}
 window.UHMap={render,stamp,tileAt,corners};
 })();

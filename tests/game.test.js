@@ -2,8 +2,11 @@ const test=require('node:test'),assert=require('node:assert');
 const G=require('../game.js'),EVENTS=require('../events.js');
 const H=3600e3,T=1e12,M6=6*60e3; // 6 echte Minuten = 60 Spielminuten
 const neu=()=>G.newGame({name:'A',idea:'B',product:'Krümelbox'},T);
-const rich=()=>{const s=neu();s.money=1e6;for(const k of['2,8','3,8','4,8'])G.build(s,k,'house');return s};
-const staff=s=>G.hire(s,999);
+const rich=()=>{const s=neu();s.money=1e6;for(const k of['2,9','3,11','4,9'])G.build(s,k,'house');return s};
+// Lager, Laden und Wege auf alle freien Felder: alles ist angeschlossen.
+const wire=s=>{s.buildings['7,7']={type:'store',level:1,makes:null};s.buildings['8,7']={type:'shop',level:1,makes:null};
+  for(let x=0;x<12;x++)for(let y=0;y<12;y++){const k=x+','+y;if(!s.buildings[k]&&['grass','forest','shore'].includes(G.ground(s,k)))s.roads[k]=1}};
+const staff=s=>{wire(s);G.hire(s,999)};
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
 
 test('Start: 50000 und ein Ereignis',()=>{const s=neu();assert.equal(s.money,50000);assert.equal(s.queue.length,1)});
@@ -11,7 +14,7 @@ test('Gelaende: Saegewerk nur im Wald, Fischer nur am Wasser',()=>{const s=rich(
   assert.ok(!G.build(s,'3,3','sawmill'));assert.ok(G.build(s,'0,0','sawmill'));assert.ok(!G.build(s,'1,0','farm'));
   assert.ok(!G.build(s,'3,3','fisher'));assert.ok(G.build(s,'9,4','fisher'));assert.ok(!G.build(s,'3,6','farm'));assert.ok(!G.build(s,'11,0','farm'));assert.ok(!G.build(s,'12,1','farm'))});
 test('Grundstoff: 60 Stueck je 60 Spielminuten, Sorte waehlbar',()=>{const s=rich();G.build(s,'0,0','sawmill');assert.ok(G.setMakes(s,'0,0','laub'));assert.ok(!G.setMakes(s,'0,0','milch'));staff(s);G.advance(s,T+M6);near(s.inv.laub,60)});
-test('Kette: Holz, Bretter, Moebel',()=>{const s=rich();for(const k of['0,0','1,0','2,0','0,1'])G.build(s,k,'sawmill');
+test('Kette: Holz, Bretter, Moebel',()=>{const s=rich();for(const k of['0,0','3,0','0,8','0,11'])assert.ok(G.build(s,k,'sawmill'),k);
   for(const k of['3,3','4,3'])G.build(s,k,'joinery');G.build(s,'3,4','joinery');G.setMakes(s,'3,4','moebel');staff(s);G.advance(s,T+M6);
   near(s.inv.moebel,30);near(s.inv.bretter,0);near(s.inv.holz,240-120)});
 test('30 Grundstoffe, jede Ware ist in einem Gebaeude herstellbar, Zutaten zuerst',()=>{const all=Object.entries(G.CFG.goods),ids=all.map(x=>x[0]);
@@ -23,13 +26,13 @@ test('Eigenes Produkt aus zwei Zutaten',()=>{const s=rich();G.build(s,'3,3','own
   s.inv={brot:10,kaese:10};staff(s);G.advance(s,T+M6);near(s.inv.own,10);near(s.inv.brot,0);
   assert.equal(G.price(s,'own',T),Math.round((G.CFG.goods.brot.price+G.CFG.goods.kaese.price)*2.6));assert.equal(G.goodName(s,'own'),'Krümelbox')});
 test('Verbessern: mehr Leistung, mehr Arbeiter, hoechstens Stufe 3',()=>{const s=rich();G.build(s,'3,3','farm');const m=s.money;
-  assert.ok(G.upgrade(s,'3,3'));assert.ok(G.upgrade(s,'3,3'));assert.ok(!G.upgrade(s,'3,3'));assert.equal(m-s.money,18000);assert.equal(G.needed(s),6);
-  staff(s);G.advance(s,T+M6);near(s.inv.getreide,180);const a=s.money;G.demolish(s,'3,3');near(s.money-a,12000)});
-test('Alles verkaufen laesst Zutaten liegen',()=>{const s=rich();G.build(s,'3,3','mill');s.inv={getreide:5,holz:3.5};
+  assert.ok(G.upgrade(s,'3,3'));assert.ok(G.upgrade(s,'3,3'));assert.ok(!G.upgrade(s,'3,3'));assert.equal(m-s.money,18000);
+  staff(s);assert.equal(G.needed(s),6);G.advance(s,T+M6);near(s.inv.getreide,180);const a=s.money;G.demolish(s,'3,3');near(s.money-a,12000)});
+test('Alles verkaufen laesst Zutaten liegen',()=>{const s=rich();G.build(s,'3,3','mill');wire(s);s.inv={getreide:5,holz:3.5};
   const m=s.money;assert.equal(G.sellAll(s,T),3*22);assert.equal(s.money,m+66);assert.equal(s.inv.getreide,5);assert.equal(s.inv.holz,0.5);
   assert.equal(G.sell(s,'getreide',T),100)});
 test('Lager begrenzt jede Ware, hoechstens 8 Stunden',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);const m=s.money;G.advance(s,T+100*H);
-  near(s.inv.getreide,1000);assert.ok(m-s.money<=4800*s.workers*0.5+1e-6);assert.equal(s.queue.length,3)});
+  near(s.inv.getreide,3000);assert.ok(m-s.money<=4800*s.workers*0.5+1e-6);assert.equal(s.queue.length,3)});
 test('Uhr zurueckgestellt und haeufiges Nachrechnen',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);G.advance(s,T-5*H);assert.equal(G.amount(s,'getreide'),0);
   for(let t=T-5*H;t<=T-5*H+M6;t+=7000)G.advance(s,t);G.advance(s,T-5*H+M6);near(s.inv.getreide,60)});
 test('Ohne Lohngeld ruht alles, Geld bleibt >= 0',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);s.money=1;G.advance(s,T+H);assert.equal(s.money,1);assert.equal(G.amount(s,'getreide'),0)});
@@ -57,3 +60,10 @@ test('Weg vom Lager zum Dorf: Waren werden automatisch verkauft',()=>{const s=ri
   assert.deepEqual(G.connected(s),['2,0']);const m=s.money;G.advance(s,T+2*60e3);
   assert.equal(s.inv.brot,50);assert.equal(s.inv.holz,50);assert.equal(s.money-m,50*G.price(s,'brot',T));assert.ok(s.sold>0)});
 test('Alter Spielstand ohne Land und Wege bleibt erhalten',()=>{const s=neu();delete s.lands;delete s.roads;delete s.seed;delete s.sold;s.money=123;const n=G.load(JSON.stringify(s),T);assert.equal(n.money,123);assert.deepEqual(n.lands,[])});
+test('Ohne Weg zum Lager steht die Fabrik still',()=>{const s=rich();G.build(s,'3,3','farm');G.build(s,'3,9','store');G.hire(s,99);
+  assert.equal(G.needed(s),0);G.advance(s,T+M6);assert.equal(G.amount(s,'getreide'),0);
+  for(const k of['3,4','3,5'])G.buildRoad(s,k);for(const k of['3,7','3,8'])G.buildRoad(s,k); // Stücke bis an die feste Straße
+  assert.equal(G.needed(s),2);G.advance(s,T+2*M6);near(s.inv.getreide,60)});
+test('Verkaufen nur mit Laden am Weg zum Lager',()=>{const s=rich();G.build(s,'3,9','store');s.inv={holz:10};
+  assert.equal(G.sellAll(s,T),0);assert.equal(G.sell(s,'holz',T),0);G.build(s,'8,3','shop');assert.equal(G.sellTotal(s,T),0);
+  G.demolish(s,'8,3');G.build(s,'8,8','shop');G.buildRoad(s,'3,7');G.buildRoad(s,'3,8');G.buildRoad(s,'8,7');assert.equal(G.sellAll(s,T),220)});

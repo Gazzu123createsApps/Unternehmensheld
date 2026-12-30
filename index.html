@@ -45,6 +45,7 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 select{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink);width:100%}
 .good{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .good small{display:block}
+.bad{color:var(--roof);font-weight:700}.ok{color:var(--grass);font-weight:700}
 details{border:2px solid #cbb894;border-radius:12px;background:#fff}
 summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
 .options{display:grid;gap:12px;padding:0 10px 10px}
@@ -167,7 +168,7 @@ function header(){if(!S)return;$('hMoney').textContent=eur(S.money);
  $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
  $('hProd').textContent=num(UH.amount(S,'own'));$('lProd').textContent=S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
- const sum=UH.sellTotal(S,Date.now());$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):'Noch nichts zu verkaufen'}
+ const sum=UH.sellTotal(S,Date.now());$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.canSell(S)?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
 function act(){save();show()}
 function workerRow(){const want=Math.min(UH.needed(S),UH.beds(S));
  return el('div',{},el('div',{className:'row'},btn('−',()=>{UH.hire(S,-1);act()},'alt',!S.workers),
@@ -213,16 +214,18 @@ function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{s
  if(b.type==='own')parts.push(...[0,1].map(i=>{const sel=el('select',{onchange:e=>{if(!UH.setRecipe(S,i,e.target.value))toast('Nimm zwei verschiedene Waren.');act()}},
    ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:S.recipe[i]===id},`${g.name} (${g.price} €)`)));
   return el('label',{},`Zutat ${i+1} für ${S.prodName}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'));
- parts.push(el('p',{},d.makes?flow(b):b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
+ if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
+ parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?'Verkaufe unten rechts oder im Lager.':b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
  if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
  parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
   btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
  return parts}
 function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C.goods),'own'].filter(id=>UH.amount(S,id));
- return[el('h2',{},'Dein Lager'),el('p',{},`Von jeder Ware passen ${num(UH.cap(S))} Stück hinein.`),
+ const open=UH.canSell(S);
+ return[el('h2',{},'Dein Lager'),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(S))} Stück hinein.`),
   ...(ids.length?ids.map(id=>{const n=UH.amount(S,id);return el('div',{className:'good'},
     el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.price(S,id,now)} € pro Stück${need.has(id)?', wird als Zutat gebraucht':''}`)),
-    btn(eur(n*UH.price(S,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(S,id,Date.now())));act()}))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
+    btn(eur(n*UH.price(S,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(S,id,Date.now())));act()},'',!open))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
 function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
  if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
  return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
@@ -249,7 +252,7 @@ $('done').onclick=()=>{roadMode=false;show()};
 $('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
- S=UH.newGame(f,Date.now());e.target.reset();act();toast('Tippe auf ein freies Feld, um zu bauen.')};
+ S=UH.newGame(f,Date.now());e.target.reset();act();toast('Baue ein Lager und verbinde deine Fabriken mit Wegen.')};
 function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
