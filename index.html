@@ -160,9 +160,11 @@ function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
 // Welche Liste im Baumenü gerade aufgeklappt ist.
 let openGroup=null;
 function buildSheet(close){const forestTile=UH.ground(selected)==='forest';
- const option=([id,d])=>{const x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',S.money<d.cost);
-  x.replaceChildren(el('span',{},d.name,el('small',{},(d.text||d.makes.map(gn).join(', '))+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x};
- const all=Object.entries(C.buildings).filter(([id])=>UH.fits(id,selected));
+ const option=([id,d])=>{const here=UH.fits(id,selected),x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',!here||S.money<d.cost);
+  const hint=here?'':d.where==='shore'?'Nur auf Feldern direkt am Wasser. ':'Nur auf Waldfeldern. ';
+  x.replaceChildren(el('span',{},d.name,el('small',{},hint+(d.text||d.makes.map(gn).join(', '))+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x};
+ // Wald- und Wasser-Gebäude stehen immer in der Liste, damit man sie findet.
+ const all=Object.entries(C.buildings).filter(([id,d])=>UH.fits(id,selected)||!forestTile&&d.where!=='grass');
  // Grundstoff-Gebäude brauchen keine Zutaten.
  const isRaw=([,d])=>d.makes&&d.makes[0]!=='own'&&!C.goods[d.makes[0]].in;
  const isMaker=([,d])=>d.makes&&d.makes[0]!=='own'&&!!C.goods[d.makes[0]].in;
