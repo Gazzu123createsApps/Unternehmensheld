@@ -88,3 +88,7 @@ test('Mehrere eigene Produkte: eigene Zutaten, Preise, Speichern',()=>{const s=r
   assert.equal(G.price(s,id,T),Math.round((G.CFG.goods.brot.price+G.CFG.goods.kaese.price)*2.6));
   const l=G.load(JSON.stringify(s),T);assert.ok(l);assert.equal(l.buildings['3,3'].makes,'own2');
   for(const n of['a','b','c'])assert.ok(G.addProduct(s,n));assert.equal(G.addProduct(s,'d'),null)});
+test('Tutorial: Schritte nacheinander, mit dem Startgeld machbar',()=>{const s=neu(),step=()=>G.tutorialStep(s);assert.ok(s.tut);assert.equal(step(),0);
+  assert.ok(G.build(s,'3,3','store'));assert.equal(step(),1);assert.ok(G.build(s,'4,3','farm'));assert.equal(step(),3);
+  assert.ok(G.build(s,'2,9','house'));assert.equal(step(),4);G.hire(s,99);assert.equal(step(),5);assert.ok(G.build(s,'3,4','shop'));assert.equal(step(),6);
+  G.advance(s,T+M6);assert.ok(G.sellAll(s,T+M6)>0);assert.equal(step(),7);assert.ok(G.load(JSON.stringify(s),T+M6).hasSold)});

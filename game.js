@@ -143,7 +143,7 @@ function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require(
 function addEvent(s){const id=pick(s);if(!id)return;s.queue.push(id);s.seen=[...s.seen,id].slice(-22)}
 
 function newGame(info,now){const s={v:2,name:info.name,idea:info.idea,prodName:info.product,recipe:['bretter','stoff'],money:CFG.start,
-    buildings:{},lands:[],roads:{},seed:Math.floor(Math.random()*1e9),sold:0,workers:0,inv:{},last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null};addEvent(s);return s}
+    buildings:{},lands:[],roads:{},seed:Math.floor(Math.random()*1e9),sold:0,workers:0,inv:{},last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null,tut:true};addEvent(s);return s}
 
 const canMake=(s,type,makes)=>type==='own'?ownIds(s).includes(makes):!!buildings[type].makes&&buildings[type].makes.includes(makes);
 function build(s,key,type){const b=buildings[type];
@@ -202,11 +202,22 @@ function advance(s,now){
 // Alle angeschlossenen Läden zählen zusammen: jeder weitere Laden und jede Stufe bringt +10 %.
 const shopBonus=(s,net=network(s))=>Math.min(CFG.shopMax,Math.max(0,Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)-1)*CFG.shopBonus);
 const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
-function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
+function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;s.hasSold=true;return sum}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.
 const sellable=s=>{const u=used(s);return Object.keys(s.inv).filter(id=>amount(s,id)&&!u.has(id))};
 const sellTotal=(s,now)=>!canSell(s)?0:sellable(s).reduce((n,id)=>n+amount(s,id)*shopPrice(s,id,now),0);
 const sellAll=(s,now)=>sellable(s).reduce((n,id)=>n+sell(s,id,now),0);
+
+// Tutorial: welcher Schritt ist als Nächstes dran? 0 bis 6, danach 7 = fertig.
+function tutorialStep(s){const net=network(s),has=f=>Object.keys(s.buildings).some(k=>f(s.buildings[k],k));
+  if(s.hasSold)return 7;
+  const done=[has(b=>b.type==='store'),
+    has(b=>b.makes&&!inputs(s,b.makes).length),
+    has((b,k)=>b.makes&&linked(s,k,net)),
+    has(b=>b.type==='house'),
+    s.workers>0&&s.workers>=needed(s),
+    has((b,k)=>b.type==='shop'&&linked(s,k,net))];
+  const i=done.indexOf(false);return i<0?6:i}
 
 const clamp=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0));
 function answer(s,events,i,now){const e=events.find(x=>x.id===s.queue[0]),c=e&&e.choices[i];
@@ -230,6 +241,6 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   return s}catch(e){return null}}
 
 const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
-  newGame,build,upgrade,setMakes,setRecipe,addProduct,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
+  newGame,build,upgrade,setMakes,setRecipe,addProduct,tutorialStep,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);

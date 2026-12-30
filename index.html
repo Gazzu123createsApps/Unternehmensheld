@@ -18,6 +18,8 @@ header{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top)
 header button{background:#ffd873;color:var(--ink);padding:0;min-height:0;font-weight:400}
 #hKurs{grid-column:1/-1;border-top:2px solid #cbb894;padding-top:4px;font-size:14px;font-weight:700}
 #hKurs[hidden]{display:none}
+#tut{grid-column:1/-1;display:flex;gap:8px;align-items:center;border-top:2px solid #cbb894;padding:6px 4px 2px;text-align:left;pointer-events:auto}
+#tut[hidden]{display:none}#tut p{margin:0;flex:1;font-size:14px;line-height:1.35}#tut button{color:#fff;font-size:13px;font-weight:700;padding:8px 10px;width:auto;margin:0}
 header b{display:block;font-size:17px;white-space:nowrap}
 header span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--wood);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:8px}
@@ -56,7 +58,7 @@ details{border:2px solid #cbb894;border-radius:12px;background:#fff}
 summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
 .options{display:grid;gap:12px;padding:0 10px 10px}
 .options .build{width:100%;padding:14px}
-#toast{position:fixed;left:16px;right:16px;top:96px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
+#toast{position:fixed;left:16px;right:16px;z-index:5;top:190px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
 #toast:empty{display:none}
 </style>
 </head>
@@ -68,6 +70,7 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
  <div><b id="hProd"></b><span id="lProd"></span></div>
  <div><b id="hWork"></b><span>Arbeiter</span></div>
  <p id="hKurs" hidden></p>
+ <div id="tut" hidden><p></p><button type="button"></button></div>
 </header>
 <button id="sell">Alles verkaufen</button>
 <button id="done" hidden>Wegbau: Felder antippen. Fertig</button>
@@ -91,10 +94,10 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=5"></script>
-<script src="events.js?v=5"></script>
-<script src="map.js?v=5"></script>
-<script src="cloud.js?v=5"></script>
+<script src="game.js?v=6"></script>
+<script src="events.js?v=6"></script>
+<script src="map.js?v=6"></script>
+<script src="cloud.js?v=6"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -183,7 +186,20 @@ cv.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);moved=99});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 
 // --- Blätter ---
-function header(){if(!S)return;
+const TUTORIAL=[
+ 'Tippe auf ein freies Wiesenfeld und baue ein „Lager“.',
+ 'Baue eine Fabrik für Grundstoffe: Tippe auf ein Waldfeld für ein „Sägewerk“, oder auf Wiese und öffne „Grundstoffe“.',
+ 'Verbinde Fabrik und Lager: Tippe auf ein leeres Feld dazwischen, wähle „Weg bauen“ und lege Felder bis zum Lager.',
+ 'Baue ein „Wohnhaus“ für deine Arbeiter.',
+ 'Öffne unten „Firma“ und tippe auf „Alle nötigen einstellen“.',
+ 'Baue einen „Laden“ und verbinde ihn per Weg mit dem Lager.',
+ 'Warte kurz, bis Waren da sind. Tippe dann unten rechts auf „Verkaufen“.',
+ 'Geschafft! Tipp: Aus Grundstoffen kannst du unter „Verarbeitung“ teurere Waren machen.'];
+function tutorial(){const box=$('tut'),on=!!(S&&S.tut);box.hidden=!on;if(!on)return;
+ const i=UH.tutorialStep(S),end=i>=TUTORIAL.length-1,text=(end?'':`${i+1} von ${TUTORIAL.length-1}: `)+TUTORIAL[i];
+ const[p,b]=box.children;if(p.textContent!==text)p.textContent=text;b.textContent=end?'Fertig':'Überspringen';b.className=end?'':'alt';
+ b.onclick=()=>{S.tut=false;save();tutorial()}}
+function header(){tutorial();if(!S)return;
  $('hKurs').hidden=!user;if(user)$('hKurs').textContent=kurs?'Kursheld-Geld: '+eur(kurs.cash):'Kursheld-Geld: noch keins';$('hMoney').textContent=eur(S.money);
  $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
  const own=UH.ownIds(S);$('hProd').textContent=num(own.reduce((n,id)=>n+UH.amount(S,id),0));$('lProd').textContent=own.length>1?'Eigene Produkte':S.prodName;
@@ -265,6 +281,7 @@ function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
+  btn('Tutorial ansehen',()=>{S.tut=true;tab='map';act()},'alt'),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){clearTimeout(pushTimer);pushTimer=null;if(user)UHCloud.remove(user.uid).catch(e=>toast(UHCloud.message(e)));try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
 // --- Konto und Rangliste ---
 let user=null,kurs=null,list=null,listError='',pushTimer=null,pushing=false,lastPush=0;
@@ -331,7 +348,7 @@ $('done').onclick=()=>{roadMode=false;show()};
 $('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
- S=UH.newGame(f,Date.now());if(user){S.owner=user.uid;S.synced=0}e.target.reset();act();toast('Baue ein Lager und verbinde deine Fabriken mit Wegen.')};
+ S=UH.newGame(f,Date.now());if(user){S.owner=user.uid;S.synced=0}e.target.reset();act()};
 function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
