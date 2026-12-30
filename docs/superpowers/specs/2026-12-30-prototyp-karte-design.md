@@ -49,8 +49,15 @@ Zum Start 20 Stück. Grenzen: Geld höchstens ±10 % des Firmenwerts, Preise
 höchstens ±30 % und nur für 4 Stunden.
 Firmenwert = Geld + Kaufpreise aller Gebäude + Produkte × 80 €.
 
-**Aussehen:** Handy zuerst. Oben Geld, Rohstoff, Produkte, Arbeiter. Unten
-Leiste: Karte · Ereignisse · Firma. Nur Deutsch.
+**Aussehen (von dir gewählt: A und C zusammen, mit aufwendigen Texturen):**
+Schräge Insel-Ansicht mit Texturen (Ziegel, Dachpfannen, Holz, Gras, Pflaster,
+Wasser). Tagsüber hell, abends dunkel mit leuchtenden Fenstern und Laternen.
+Vorschlag von Claude: Nacht von 18 bis 6 Uhr nach Handyzeit; Karte mit zwei
+Fingern vergrößern und verschieben, damit man Felder gut antippen kann.
+Bäume, Wasser, Straße und Laternen sind fester Schmuck, dort kann man nicht bauen.
+
+**Bedienung:** Handy zuerst. Oben Geld, Rohstoff, Produkte, Arbeiter. Unten
+Leiste: Karte, Ereignisse, Firma. Nur Deutsch.
 
 ## Nicht in Stufe 1
 Konten, Rangliste, KI, Rohstoffmarkt, Straßen, Verbindung zu Kursheld.
