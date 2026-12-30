@@ -47,6 +47,7 @@ Ist das Lager voll, steht die Produktion.
 **Ereignisse:** Alle 4 Stunden eines, höchstens 3 warten auf dich. 2–3 Antworten.
 Zum Start 20 Stück. Grenzen: Geld höchstens ±10 % des Firmenwerts, Preise
 höchstens ±30 % und nur für 4 Stunden.
+Firmenwert = Geld + Kaufpreise aller Gebäude + Produkte × 80 €.
 
 **Aussehen:** Handy zuerst. Oben Geld, Rohstoff, Produkte, Arbeiter. Unten
 Leiste: Karte · Ereignisse · Firma. Nur Deutsch.
