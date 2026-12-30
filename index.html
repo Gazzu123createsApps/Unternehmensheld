@@ -16,6 +16,8 @@ body{font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;color
 #map{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 header{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:4px;background:var(--paper);border:3px solid var(--wood);border-radius:14px;padding:6px;text-align:center}
 header button{background:#ffd873;color:var(--ink);padding:0;min-height:0;font-weight:400}
+#hKurs{grid-column:1/-1;border-top:2px solid #cbb894;padding-top:4px;font-size:14px;font-weight:700}
+#hKurs[hidden]{display:none}
 header b{display:block;font-size:17px;white-space:nowrap}
 header span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--wood);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:8px}
@@ -61,10 +63,11 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
 <body>
 <canvas id="map" aria-label="Deine Firmeninsel"></canvas>
 <header>
- <div><b id="hMoney"></b><span>Geld</span></div>
+ <div><b id="hMoney"></b><span>Firmengeld</span></div>
  <button type="button" id="openStock" aria-label="Alle Waren ansehen"><b id="hStock"></b><span>Waren ▾</span></button>
  <div><b id="hProd"></b><span id="lProd"></span></div>
  <div><b id="hWork"></b><span>Arbeiter</span></div>
+ <p id="hKurs" hidden></p>
 </header>
 <button id="sell">Alles verkaufen</button>
 <button id="done" hidden>Wegbau: Felder antippen. Fertig</button>
@@ -88,10 +91,10 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=3"></script>
-<script src="events.js?v=3"></script>
-<script src="map.js?v=3"></script>
-<script src="cloud.js?v=3"></script>
+<script src="game.js?v=4"></script>
+<script src="events.js?v=4"></script>
+<script src="map.js?v=4"></script>
+<script src="cloud.js?v=4"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -180,7 +183,8 @@ cv.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);moved=99});
 cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
 
 // --- Blätter ---
-function header(){if(!S)return;$('hMoney').textContent=eur(S.money);
+function header(){if(!S)return;
+ $('hKurs').hidden=!user;if(user)$('hKurs').textContent=kurs?'Kursheld-Geld: '+eur(kurs.cash):'Kursheld-Geld: noch keins';$('hMoney').textContent=eur(S.money);
  $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
  $('hProd').textContent=num(UH.amount(S,'own'));$('lProd').textContent=S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
@@ -248,14 +252,14 @@ function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
   const info=[c.money?`Geld ${c.money>0?'+':''}${c.money} %`:'',c.price?`Preis ${c.price>0?'+':''}${c.price} %`:''].filter(Boolean).join(', ');
   return btn(fill(c.label)+(info?` (${info})`:''),()=>{const r=UH.answer(S,UH_EVENTS,i,Date.now());if(r)toast(fill(r.result));act()},i?'alt':'')})]}
 function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
- return[el('h2',{},S.name),el('p',{},S.idea),
+ return[el('h2',{},S.name),el('p',{},S.idea),...kurshelds(),
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){clearTimeout(pushTimer);pushTimer=null;if(user)UHCloud.remove(user.uid).catch(e=>toast(UHCloud.message(e)));try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
 // --- Konto und Rangliste ---
-let user=null,list=null,listError='',pushTimer=null,pushing=false,lastPush=0;
+let user=null,kurs=null,list=null,listError='',pushTimer=null,pushing=false,lastPush=0;
 const USED='uh.online';
 // Höchstens alle 30 Sekunden hochladen, das reicht und schont das kostenlose Firebase-Kontingent.
 function queuePush(){if(!user||!S||pushTimer)return;pushTimer=setTimeout(push,Math.max(2000,lastPush+30000-Date.now()))}
@@ -267,7 +271,11 @@ async function push(){clearTimeout(pushTimer);pushTimer=null;if(!user||!S||pushi
  catch(e){toast(UHCloud.message(e))}
  pushing=false}
 // Nach dem Anmelden: Welcher Spielstand gilt, der vom Gerät oder der von online?
-async function onUser(u){user=u;list=null;listError='';
+async function loadKursheld(){if(!user)return;try{kurs=await UHCloud.kursheld(user.uid);header()}catch(e){}}
+function kurshelds(){return user?[el('p',{},el('b',{},'Unternehmensheld: '),`${eur(S.money)} Firmengeld`),
+  el('p',{},el('b',{},'Kursheld: '),kurs?`${eur(kurs.cash)} Bargeld, ${eur(kurs.worth)} Vermögen`:'noch nichts. Spiele einmal in Kursheld, dann erscheint es hier.')]
+ :[btn('Mit Kursheld verknüpfen',async()=>{tab='rank';show();await connect()})]}
+async function onUser(u){user=u;kurs=null;list=null;listError='';
  if(!u){show();return}
  try{localStorage.setItem(USED,'1')}catch(e){}
  try{const remote=await UHCloud.read(u.uid);
@@ -279,9 +287,9 @@ async function onUser(u){user=u;list=null;listError='';
   else if(S){S.owner=u.uid;S.synced=0;save()}
   if(S){UH.advance(S,Date.now());save();push()}}
  catch(e){toast(UHCloud.message(e))}
- show();if(tab==='rank')loadRanking()}
+ show();loadKursheld();if(tab==='rank')loadRanking()}
 async function connect(){try{await UHCloud.start(onUser);return true}catch(e){listError='Keine Verbindung zum Server.';toast(listError);return false}}
-async function loadRanking(){if(!user)return;if(S)await push();
+async function loadRanking(){if(!user)return;loadKursheld();if(S)await push();
  try{list=await UHCloud.ranking();listError=''}catch(e){list=null;listError=UHCloud.message(e)}show()}
 // Das Anmeldeformular wird nur einmal gebaut, damit beim Neuzeichnen nichts Getipptes verloren geht.
 const account=(()=>{const name=el('input',{maxLength:16,autocomplete:'username'}),pw=el('input',{type:'password',autocomplete:'current-password'});
@@ -289,8 +297,8 @@ const account=(()=>{const name=el('input',{maxLength:16,autocomplete:'username'}
   if(pw.value.length<6){toast('Das Passwort braucht mindestens 6 Zeichen.');return}
   if(!await connect())return;try{await UHCloud[how](name.value.trim(),pw.value);pw.value=''}catch(e){toast(UHCloud.message(e))}};
  const form=el('form',{className:'account',onsubmit:e=>{e.preventDefault();go('login')}},el('label',{},'Name',name),el('label',{},'Passwort',pw),
-  el('button',{},'Anmelden'),btn('Neues Konto anlegen',()=>go('register'),'alt'));return form})();
-function rankSheet(){if(!user)return[el('h2',{},'Rangliste'),el('p',{},'Melde dich mit deinem Kursheld-Konto an oder lege ein neues an. Dein Spielstand wird dann online gespeichert.'),account];
+  el('button',{},'Mit Kursheld verknüpfen'),btn('Neues Konto anlegen',()=>go('register'),'alt'));return form})();
+function rankSheet(){if(!user)return[el('h2',{},'Rangliste'),el('p',{},'Verknüpfe das Spiel mit deinem Kursheld-Konto: Melde dich mit demselben Namen und Passwort an, oder lege ein neues Konto an. Dein Spielstand wird dann online gespeichert.'),account];
  return[el('h2',{},'Rangliste'),el('p',{},`Angemeldet als ${user.name}`),
   ...(listError?[el('p',{className:'bad'},listError)]:!list?[el('p',{},'Lädt …')]:list.map((r,i)=>el('div',{className:'rank'+(r.uid===user.uid?' me':'')},
    el('b',{},`${i+1}.`),el('div',{},el('b',{},r.company),el('small',{},r.name)),el('b',{},eur(r.worth))))),
@@ -320,10 +328,11 @@ function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){push();return}
- if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}tick()});
+ if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}loadKursheld();tick()});
 resize();tick();show();setInterval(tick,2000);
 // Wer schon einmal angemeldet war, wird gleich wieder verbunden.
 try{if(localStorage.getItem(USED))connect()}catch(e){}
+setInterval(()=>{if(!document.hidden)loadKursheld()},60000);
 // Etwa 30 Bilder pro Sekunde, aber nur wenn etwas arbeitet und das Spiel sichtbar ist.
 let last=0;function play(now){requestAnimationFrame(play);if(busy&&!calm&&!document.hidden&&now-last>32){last=now;paint(false)}}
 requestAnimationFrame(play);

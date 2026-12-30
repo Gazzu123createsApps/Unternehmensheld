@@ -37,5 +37,8 @@ async function remove(uid){await fs.deleteDoc(fs.doc(db,'uh_users',uid));await f
 async function ranking(){const q=fs.query(fs.collection(db,'uh_rank'),fs.orderBy('worth','desc'),fs.limit(50));
   return(await fs.getDocs(q)).docs.map(d=>({uid:d.id,...d.data()}))}
 
-window.UHCloud={start,register,login,logout,read,write,remove,ranking,nameOk,message};
+// Nur lesen: der eigene Eintrag, den Kursheld in seine Rangliste schreibt (Bargeld und Gesamtvermögen).
+async function kursheld(uid){const d=await fs.getDoc(fs.doc(db,'leaderboard',uid));return d.exists()?{cash:d.data().cash,worth:d.data().worth}:null}
+
+window.UHCloud={kursheld,start,register,login,logout,read,write,remove,ranking,nameOk,message};
 })();
