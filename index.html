@@ -43,6 +43,10 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 select{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink);width:100%}
 .good{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .good small{display:block}
+details{border:2px solid #cbb894;border-radius:12px;background:#fff}
+summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
+details[open]{display:grid;gap:8px;padding:0 8px 8px}
+details[open] summary{margin:0 -8px}
 #toast{position:fixed;left:16px;right:16px;top:96px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
 #toast:empty{display:none}
 </style>
@@ -152,11 +156,22 @@ function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
  if(!need.length)return`${num(out)} ${gn(b.makes)} pro Minute`;
  const parts=need[0]===need[1]?[`${num(out*2)} ${gn(need[0])}`]:need.map(id=>`${num(out)} ${gn(id)}`);
  return`aus ${parts.join(' und ')} werden ${num(out)} ${gn(b.makes)} pro Minute`}
+// Welche Liste im Baumenü gerade aufgeklappt ist.
+let openGroup=null;
+function buildSheet(close){const forestTile=UH.ground(selected)==='forest';
+ const option=([id,d])=>{const x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',S.money<d.cost);
+  x.replaceChildren(el('span',{},d.name,el('small',{},(d.text||d.makes.map(gn).join(', '))+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x};
+ const all=Object.entries(C.buildings).filter(([id])=>UH.fits(id,selected));
+ // Grundstoff-Gebäude brauchen keine Zutaten.
+ const isRaw=([,d])=>d.makes&&d.makes[0]!=='own'&&!C.goods[d.makes[0]].in;
+ const isMaker=([,d])=>d.makes&&d.makes[0]!=='own'&&!!C.goods[d.makes[0]].in;
+ const group=(id,title,list)=>{if(!list.length)return'';
+  const x=el('details',{open:openGroup===id||forestTile},el('summary',{},`${title} (${list.length})`),...list.map(option));
+  x.ontoggle=()=>{if(x.open){openGroup=id;for(const o of $('sheet').querySelectorAll('details'))if(o!==x)o.open=false}else if(openGroup===id)openGroup=null};return x};
+ return[el('h2',{},forestTile?'Waldfeld':'Was willst du bauen?'),group('raw','Grundstoffe',all.filter(isRaw)),group('make','Verarbeitung',all.filter(isMaker)),
+  ...all.filter(e=>!isRaw(e)&&!isMaker(e)).map(option),close]}
 function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
- if(!b)return[el('h2',{},UH.ground(selected)==='forest'?'Waldfeld':'Was willst du bauen?'),...Object.entries(C.buildings).filter(([id])=>UH.fits(id,selected)).map(([id,d])=>{
-  const x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',S.money<d.cost);
-  const what=d.text||(d.makes.map(gn).join(', '));
-  x.replaceChildren(el('span',{},d.name,el('small',{},what+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x}),close];
+ if(!b)return buildSheet(close);
  const d=C.buildings[b.type],up=UH.upgradeCost(b),parts=[el('h2',{},`${d.name} ${'★'.repeat(b.level)}`)];
  if(d.makes&&b.type!=='own')parts.push(el('p',{},'Was soll hier entstehen?'),el('div',{className:'pick'},...d.makes.map(m=>{
   const x=btn(gn(m),()=>{UH.setMakes(S,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
