@@ -32,14 +32,14 @@ test('Alles verkaufen laesst Zutaten liegen',()=>{const s=rich();G.build(s,'3,3'
   const m=s.money;assert.equal(G.sellAll(s,T),3*22);assert.equal(s.money,m+66);assert.equal(s.inv.getreide,5);assert.equal(s.inv.holz,0.5);
   assert.equal(G.sell(s,'getreide',T),100)});
 test('Lager begrenzt jede Ware, hoechstens 8 Stunden',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);const m=s.money;G.advance(s,T+100*H);
-  near(s.inv.getreide,3000);assert.ok(m-s.money<=4800*s.workers*0.5+1e-6);assert.equal(s.queue.length,3)});
+  near(s.inv.getreide,3000);assert.ok(m-s.money<=4800*s.workers*0.5+1e-6);assert.equal(s.queue.length,5)});
 test('Uhr zurueckgestellt und haeufiges Nachrechnen',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);G.advance(s,T-5*H);assert.equal(G.amount(s,'getreide'),0);
   for(let t=T-5*H;t<=T-5*H+M6;t+=7000)G.advance(s,t);G.advance(s,T-5*H+M6);near(s.inv.getreide,60)});
 test('Ohne Lohngeld ruht alles, Geld bleibt >= 0',()=>{const s=rich();G.build(s,'3,3','farm');staff(s);s.money=1;G.advance(s,T+H);assert.equal(s.money,1);assert.equal(G.amount(s,'getreide'),0)});
 test('Ereignis: Grenzen gelten auch bei unsinnigen Werten',()=>{const s=neu();s.queue=['x'];G.answer(s,[{id:'x',choices:[{money:999,price:999}]}],0,T);
   assert.equal(s.money,55000);assert.equal(G.price(s,'holz',T),29);assert.equal(G.price(s,'holz',T+4*H),22);
   s.queue=['x'];G.build(s,'3,3','own');s.money=10;G.answer(s,[{id:'x',choices:[{money:-999}]}],0,T);assert.equal(s.money,0)});
-test('20 Ereignisse mit 2-3 erlaubten Antworten, ohne {raw}',()=>{assert.equal(EVENTS.length,20);assert.equal(new Set(EVENTS.map(e=>e.id)).size,20);
+test('32 Ereignisse mit 2-3 erlaubten Antworten, ohne {raw}',()=>{assert.equal(EVENTS.length,32);assert.equal(new Set(EVENTS.map(e=>e.id)).size,32);
   assert.ok(!JSON.stringify(EVENTS).includes('{raw}'));
   for(const e of EVENTS){assert.ok(e.choices.length>=2&&e.choices.length<=3,e.id);for(const c of e.choices){assert.ok(Math.abs(c.money||0)<=10);assert.ok(Math.abs(c.price||0)<=30);assert.ok(c.label&&c.result)}}});
 test('Speicherstand: kaputt abgelehnt, alt wird neu begonnen',()=>{for(const x of[null,'{','{}','{"v":2,"name":"a","idea":"b","prodName":"c","money":"viel"}'])assert.equal(G.load(x,T),null);
@@ -67,3 +67,7 @@ test('Ohne Weg zum Lager steht die Fabrik still',()=>{const s=rich();G.build(s,'
 test('Verkaufen nur mit Laden am Weg zum Lager',()=>{const s=rich();G.build(s,'3,9','store');s.inv={holz:10};
   assert.equal(G.sellAll(s,T),0);assert.equal(G.sell(s,'holz',T),0);G.build(s,'8,3','shop');assert.equal(G.sellTotal(s,T),0);
   G.demolish(s,'8,3');G.build(s,'8,8','shop');G.buildRoad(s,'3,7');G.buildRoad(s,'3,8');G.buildRoad(s,'8,7');assert.equal(G.sellAll(s,T),220)});
+test('Laden: jede Stufe bringt 10 % mehr',()=>{const s=rich();wire(s);s.inv={holz:30};assert.equal(G.shopPrice(s,'holz',T),22);
+  assert.ok(G.upgrade(s,'8,7'));assert.equal(G.shopPrice(s,'holz',T),24);assert.ok(G.upgrade(s,'8,7'));assert.equal(G.shopPrice(s,'holz',T),26);
+  assert.equal(G.sellTotal(s,T),780);const m=s.money;assert.equal(G.sell(s,'holz',T),780);assert.equal(s.money-m,780)});
+test('Alle 30 Minuten ein Ereignis, auch bei alten Spielstaenden',()=>{const s=neu();s.eventAt=T+4*H;G.advance(s,T+60e3);assert.equal(s.queue.length,1);G.advance(s,T+32*60e3);assert.equal(s.queue.length,2)});

@@ -2,7 +2,7 @@
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
-const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:4*3600e3,eventMax:3,size:12,maxLevel:3,
+const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
   chunk:6,landCost:10000,shopCost:4000,roadCost:200,villageBuys:5};
 // Diese Waren kaufen Dörfer.
@@ -136,7 +136,7 @@ function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require(
   const free=all.filter(e=>!s.queue.includes(e.id)&&!s.seen.includes(e.id));
   const pool=free.length?free:all.filter(e=>!s.queue.includes(e.id));
   return pool.length?pool[Math.floor(Math.random()*pool.length)].id:null}
-function addEvent(s){const id=pick(s);if(!id)return;s.queue.push(id);s.seen=[...s.seen,id].slice(-12)}
+function addEvent(s){const id=pick(s);if(!id)return;s.queue.push(id);s.seen=[...s.seen,id].slice(-22)}
 
 function newGame(info,now){const s={v:2,name:info.name,idea:info.idea,prodName:info.product,recipe:['bretter','stoff'],money:CFG.start,
     buildings:{},lands:[],roads:{},seed:Math.floor(Math.random()*1e9),sold:0,workers:0,inv:{},last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null};addEvent(s);return s}
@@ -175,13 +175,17 @@ function advance(s,now){
   shop.goods.sort((a,b)=>basePrice(s,b)-basePrice(s,a));
   for(let i=0;i<n;i++){minute(s,plan);villagesBuy(s,shop,s.last+(i+1)*CFG.step)}
   s.last=passed>max?now:s.last+passed*CFG.step;
+  s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);
   while(now>=s.eventAt&&s.queue.length<CFG.eventMax){addEvent(s);s.eventAt+=CFG.eventEvery}
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
-function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*price(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
+// Der beste angeschlossene Laden bestimmt den Aufschlag: Stufe 2 = +10 %, Stufe 3 = +20 %.
+const shopBonus=(s,net=network(s))=>Object.keys(s.buildings).reduce((m,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?Math.max(m,(s.buildings[k].level-1)*CFG.shopBonus):m,0);
+const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
+function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.
 const sellable=s=>{const u=used(s);return Object.keys(s.inv).filter(id=>amount(s,id)&&!u.has(id))};
-const sellTotal=(s,now)=>!canSell(s)?0:sellable(s).reduce((n,id)=>n+amount(s,id)*price(s,id,now),0);
+const sellTotal=(s,now)=>!canSell(s)?0:sellable(s).reduce((n,id)=>n+amount(s,id)*shopPrice(s,id,now),0);
 const sellAll=(s,now)=>sellable(s).reduce((n,id)=>n+sell(s,id,now),0);
 
 const clamp=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0));
@@ -204,7 +208,7 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?buildings[b.type].makes.includes(b.makes):!b.makes)))return null;
   return s}catch(e){return null}}
 
-const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
+const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
   newGame,build,upgrade,setMakes,setRecipe,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);
