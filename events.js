@@ -1,11 +1,11 @@
 (function(root){
 'use strict';
 // money = Prozent vom Firmenwert, price = Prozent Verkaufspreis für 4 Stunden.
-// {prod}, {raw}, {firma} werden durch deine Namen ersetzt.
+// {prod}, {firma} werden durch deine Namen ersetzt.
 const EVENTS=[
 {"id":"streik","title":"Streik droht","text":"Deine Leute wollen mehr Pausen.","choices":[{"label":"Pausenraum bauen","money":-3,"price":0,"result":"Alle sind zufrieden."},{"label":"Ablehnen","money":0,"price":-10,"result":"Die Stimmung leidet, die Qualität auch."}]},
 {"id":"grossauftrag","title":"Großauftrag","text":"Ein Hotel will viel {prod} bestellen.","choices":[{"label":"Annehmen","money":6,"price":0,"result":"Die Anzahlung ist da."},{"label":"Teurer anbieten","money":0,"price":20,"result":"Sie zahlen den höheren Preis."},{"label":"Absagen","money":0,"price":0,"result":"Du bleibst entspannt."}]},
-{"id":"rohteuer","title":"{raw} wird knapp","text":"Dein Lieferant warnt vor schlechten Zeiten.","choices":[{"label":"Vorrat sichern","money":-4,"price":10,"result":"Du hast genug und verkaufst teurer."},{"label":"Abwarten","money":0,"price":-10,"result":"Du musst schlechtere Ware nehmen."}]},
+{"id":"rohteuer","title":"Rohstoffe werden knapp","text":"Dein Lieferant warnt vor schlechten Zeiten.","choices":[{"label":"Vorrat sichern","money":-4,"price":10,"result":"Du hast genug und verkaufst teurer."},{"label":"Abwarten","money":0,"price":-10,"result":"Du musst schlechtere Ware nehmen."}]},
 {"id":"zeitung","title":"Die Zeitung ruft an","text":"Ein Reporter will über {firma} schreiben.","choices":[{"label":"Führung zeigen","money":-1,"price":20,"result":"Ein toller Artikel!"},{"label":"Keine Zeit","money":0,"price":0,"result":"Er schreibt über jemand anderen."}]},
 {"id":"maschine","title":"Maschine kaputt","text":"Ein Teil in der Produktion ist gebrochen.","choices":[{"label":"Neu kaufen","money":-5,"price":0,"result":"Läuft wieder wie neu."},{"label":"Selbst flicken","money":-1,"price":-15,"result":"Es geht, aber nicht schön."}]},
 {"id":"fest","title":"Stadtfest","text":"Die Stadt sucht Stände.","choices":[{"label":"Stand aufbauen","money":-2,"price":25,"result":"Alle wollen dein {prod}."},{"label":"Nur spenden","money":-1,"price":5,"result":"Das kommt gut an."},{"label":"Nicht mitmachen","money":0,"price":0,"result":"Ein ruhiger Tag."}]},

@@ -2,57 +2,136 @@
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
-const CFG={start:50000,price:80,wage:30,capBase:2000,capStore:5000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:4*3600e3,eventMax:3,size:12,
-  buildings:{
-    source:{name:'Rohstoffquelle',cost:8000,workers:2,text:'liefert 10 Rohstoff pro Minute'},
-    production:{name:'Produktion',cost:12000,workers:4,text:'macht aus 10 Rohstoff 5 Produkte pro Minute'},
-    store:{name:'Lager',cost:5000,workers:0,text:'5.000 Plätze mehr'},
-    house:{name:'Wohnhaus',cost:6000,workers:0,text:'Platz für 6 Arbeiter'}}};
-// Fester Schmuck der Karte: hier kann man nicht bauen.
+const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:4*3600e3,eventMax:3,size:12,maxLevel:3,
+  value:2.2,ownValue:2.6};
+
+// Grundstoffe: [Name, Verkaufspreis]
+const goods={};
+const raw={holz:['Holz',22],laub:['Laub',8],harz:['Harz',30],
+ getreide:['Getreide',20],baumwolle:['Baumwolle',24],ruebe:['Zuckerrüben',20],gemuese:['Gemüse',23],
+ milch:['Milch',22],eier:['Eier',24],wolle:['Wolle',26],
+ stein:['Stein',18],sand:['Sand',16],lehm:['Lehm',18],
+ erz:['Eisenerz',28],kohle:['Kohle',24],kupfer:['Kupfer',32],
+ fisch:['Fisch',28],wasser:['Wasser',10],
+ obst:['Obst',24],kartoffel:['Kartoffeln',19],kakao:['Kakao',32],kaffee:['Kaffeebohnen',30],
+ kautschuk:['Kautschuk',30],honig:['Honig',32],leder:['Leder',34],marmor:['Marmor',36],salz:['Salz',15],
+silber:['Silber',38],gold:['Gold',48],oel:['Erdöl',34]};
+for(const[id,[name,price]]of Object.entries(raw))goods[id]={name,price};
+// Waren: [Name, Zutat, Zutat]. Aus 2 Zutaten wird 1 Ware. Reihenfolge: Zutaten zuerst.
+const made={bretter:['Bretter','holz','holz'],papier:['Papier','holz','wasser'],moebel:['Möbel','bretter','bretter'],
+ mehl:['Mehl','getreide','getreide'],zucker:['Zucker','ruebe','ruebe'],
+ brot:['Brot','mehl','wasser'],kuchen:['Kuchen','mehl','zucker'],kekse:['Kekse','mehl','eier'],
+ kaese:['Käse','milch','milch'],joghurt:['Joghurt','milch','zucker'],konserven:['Konserven','fisch','gemuese'],
+ stoff:['Stoff','baumwolle','baumwolle'],garn:['Garn','wolle','wolle'],kleidung:['Kleidung','stoff','garn'],
+ glas:['Glas','sand','kohle'],ziegel:['Ziegel','lehm','kohle'],eisen:['Eisen','erz','kohle'],draht:['Kupferdraht','kupfer','kohle'],
+ saft:['Saft','obst','wasser'],marmelade:['Marmelade','obst','zucker'],chips:['Chips','kartoffel','salz'],
+ roestkaffee:['Röstkaffee','kaffee','kaffee'],cappuccino:['Cappuccino','roestkaffee','milch'],
+ schokolade:['Schokolade','kakao','zucker'],pralinen:['Pralinen','schokolade','honig'],lebkuchen:['Lebkuchen','mehl','honig'],
+ schuhe:['Schuhe','leder','kautschuk'],tasche:['Taschen','leder','stoff'],
+ benzin:['Benzin','oel','oel'],plastik:['Plastik','oel','kohle'],reifen:['Reifen','kautschuk','kautschuk'],
+ schmuck:['Schmuck','gold','silber'],besteck:['Besteck','silber','eisen'],statue:['Statuen','marmor','marmor'],
+ werkzeug:['Werkzeug','eisen','holz'],maschinen:['Maschinen','eisen','draht'],fenster:['Fenster','glas','bretter'],
+ lampen:['Lampen','glas','draht'],farbe:['Farbe','harz','wasser'],spielzeug:['Spielzeug','bretter','farbe'],haeuser:['Fertighäuser','ziegel','fenster'],
+ uhr:['Uhren','gold','glas'],handy:['Handys','plastik','draht'],auto:['Autos','maschinen','reifen']};
+for(const[id,[name,a,b]]of Object.entries(made))goods[id]={name,in:[a,b],price:Math.round((goods[a].price+goods[b].price)*CFG.value)};
+
+// where: 'grass' = Wiese, 'forest' = Waldfeld, 'shore' = Wiese direkt am Wasser
+const B=(name,cost,workers,where,makes,text)=>({name,cost,workers,where,makes,text});
+const buildings={
+ sawmill:B('Sägewerk',7000,2,'forest',['holz','laub','harz','kautschuk']),
+ farm:B('Bauernhof',6000,2,'grass',['getreide','baumwolle','ruebe','gemuese','obst','kartoffel','kakao','kaffee']),
+ ranch:B('Viehhof',7000,2,'grass',['milch','eier','wolle','honig','leder']),
+ quarry:B('Steinbruch',6000,2,'grass',['stein','sand','lehm','marmor','salz']),
+ mine:B('Bergwerk',9000,3,'grass',['erz','kohle','kupfer','silber','gold','oel']),
+ fisher:B('Fischerhütte',6000,2,'shore',['fisch','wasser']),
+ joinery:B('Schreinerei',11000,3,'grass',['bretter','papier','moebel','spielzeug']),
+ mill:B('Mühle',10000,3,'grass',['mehl','zucker']),
+ bakery:B('Bäckerei',12000,4,'grass',['brot','kuchen','kekse']),
+ dairy:B('Lebensmittelwerk',13000,4,'grass',['kaese','joghurt','konserven','chips']),
+ weaving:B('Weberei',12000,4,'grass',['stoff','garn','kleidung','schuhe','tasche']),
+ furnace:B('Schmelze',14000,4,'grass',['eisen','glas','ziegel','draht','farbe']),
+ workshop:B('Werkstatt',18000,5,'grass',['werkzeug','maschinen','fenster','lampen','haeuser','handy','auto']),
+ sweets:B('Süßwarenfabrik',13000,4,'grass',['schokolade','marmelade','pralinen','lebkuchen']),
+ drinks:B('Getränkefabrik',12000,4,'grass',['saft','roestkaffee','cappuccino']),
+ refinery:B('Raffinerie',17000,5,'grass',['benzin','plastik','reifen']),
+ goldsmith:B('Goldschmiede',19000,4,'grass',['schmuck','besteck','uhr','statue']),
+ own:B('Deine Fabrik',20000,5,'grass',['own'],'macht dein eigenes Produkt aus 2 Waren deiner Wahl'),
+ store:B('Lager',5000,0,'grass',null,'mehr Platz für jede Ware'),
+ house:B('Wohnhaus',6000,0,'grass',null,'Platz für Arbeiter')};
+CFG.buildings=buildings;CFG.goods=goods;
+
+// Feste Teile der Karte.
 const forest=new Set('0,0 1,0 2,0 0,1 1,1 0,2 3,0 6,0 0,8 0,9 0,10 0,11 1,11 2,11 1,9 11,11 11,10 10,11 11,8 9,11 4,0 11,6 6,2 4,10'.split(' '));
 const water=(x,y)=>(x>=9&&y<=3&&x-y>=7)||(x>=10&&y<=4)||(x===8&&y===0);
 const road=(x,y)=>y===6||(x===5&&y>6);
-function buildable(key){const[x,y]=key.split(',').map(Number);
-  return x>=0&&y>=0&&x<CFG.size&&y<CFG.size&&!water(x,y)&&!road(x,y)&&!forest.has(key)}
-const count=(s,t)=>Object.values(s.buildings).filter(b=>b===t).length;
-const beds=s=>count(s,'house')*CFG.beds;
-const cap=s=>CFG.capBase+count(s,'store')*CFG.capStore;
-const needed=s=>Object.values(s.buildings).reduce((n,t)=>n+CFG.buildings[t].workers,0);
-const price=(s,now)=>Math.round(CFG.price*(s.boost&&now<s.boost.until?1+s.boost.pct/100:1));
-const value=s=>s.money+Object.values(s.buildings).reduce((n,t)=>n+CFG.buildings[t].cost,0)+Math.floor(s.prod)*CFG.price;
+// 'grass', 'forest', 'shore' oder null (dort kann man nicht bauen)
+function ground(key){const[x,y]=key.split(',').map(Number),inside=(a,b)=>a>=0&&b>=0&&a<CFG.size&&b<CFG.size;
+  if(!inside(x,y)||water(x,y)||road(x,y))return null;if(forest.has(key))return'forest';
+  return[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inside(x+a,y+b)&&water(x+a,y+b))?'shore':'grass'}
+const fits=(type,key)=>{const g=ground(key),w=buildings[type]&&buildings[type].where;return!!g&&(w===g||(w==='grass'&&g==='shore'))};
 
-function pick(s,events){const list=events||root.UH_EVENTS||(typeof require==='function'?require('./events.js'):[]);
-  const free=list.filter(e=>!s.queue.includes(e.id)&&!s.seen.includes(e.id));
-  const pool=free.length?free:list.filter(e=>!s.queue.includes(e.id));
+const list=s=>Object.values(s.buildings);
+const sumLevels=(s,t)=>list(s).reduce((n,b)=>n+(b.type===t?b.level:0),0);
+const beds=s=>sumLevels(s,'house')*CFG.beds;
+const cap=s=>CFG.capBase+sumLevels(s,'store')*CFG.capStore;
+const needed=s=>list(s).reduce((n,b)=>n+buildings[b.type].workers*b.level,0);
+const invested=b=>buildings[b.type].cost*(1+[0,0,1,3][b.level]);
+const upgradeCost=b=>b.level<CFG.maxLevel?buildings[b.type].cost*b.level:null;
+
+const goodName=(s,id)=>id==='own'?s.prodName:goods[id].name;
+// Dein Produkt ist so viel wert wie seine beiden Zutaten, mal 2,6.
+const basePrice=(s,id)=>id==='own'?Math.round((goods[s.recipe[0]].price+goods[s.recipe[1]].price)*CFG.ownValue):goods[id].price;
+const price=(s,id,now)=>Math.round(basePrice(s,id)*(s.boost&&now<s.boost.until?1+s.boost.pct/100:1));
+const amount=(s,id)=>Math.floor((s.inv[id]||0)+1e-9);
+const value=s=>s.money+list(s).reduce((n,b)=>n+invested(b),0)+Object.keys(s.inv).reduce((n,id)=>n+amount(s,id)*basePrice(s,id),0);
+const inputs=(s,makes)=>makes==='own'?s.recipe:goods[makes].in||[];
+const used=s=>new Set(list(s).flatMap(b=>b.makes?inputs(s,b.makes):[]));
+
+function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require('./events.js'):[]);
+  const free=all.filter(e=>!s.queue.includes(e.id)&&!s.seen.includes(e.id));
+  const pool=free.length?free:all.filter(e=>!s.queue.includes(e.id));
   return pool.length?pool[Math.floor(Math.random()*pool.length)].id:null}
 function addEvent(s){const id=pick(s);if(!id)return;s.queue.push(id);s.seen=[...s.seen,id].slice(-12)}
 
-function newGame(info,now){const s={v:1,name:info.name,idea:info.idea,rawName:info.raw,prodName:info.product,money:CFG.start,
-    buildings:{},workers:0,raw:0,prod:0,last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null};addEvent(s);return s}
+function newGame(info,now){const s={v:2,name:info.name,idea:info.idea,prodName:info.product,recipe:['bretter','stoff'],money:CFG.start,
+    buildings:{},workers:0,inv:{},last:now,eventAt:now+CFG.eventEvery,queue:[],seen:[],boost:null};addEvent(s);return s}
 
-function build(s,key,type){const b=CFG.buildings[type];
-  if(!b||!buildable(key)||s.buildings[key]||s.money<b.cost)return false;
-  s.money-=b.cost;s.buildings[key]=type;return true}
-function demolish(s,key){const t=s.buildings[key];if(!t)return false;
-  delete s.buildings[key];s.money+=CFG.buildings[t].cost/2;s.workers=Math.min(s.workers,beds(s));
-  const c=cap(s),have=s.raw+s.prod;if(have>c){s.raw*=c/have;s.prod*=c/have}return true}
+function build(s,key,type){const b=buildings[type];
+  if(!b||!fits(type,key)||s.buildings[key]||s.money<b.cost)return false;
+  s.money-=b.cost;s.buildings[key]={type,level:1,makes:b.makes?b.makes[0]:null};return true}
+function upgrade(s,key){const b=s.buildings[key],c=b&&upgradeCost(b);if(!c||s.money<c)return false;s.money-=c;b.level++;return true}
+function setMakes(s,key,makes){const b=s.buildings[key];if(!b||!buildings[b.type].makes||!buildings[b.type].makes.includes(makes))return false;b.makes=makes;return true}
+function setRecipe(s,i,id){if((i!==0&&i!==1)||!goods[id]||s.recipe[1-i]===id)return false;
+  if(s.recipe[i]!==id){s.recipe[i]=id;delete s.inv.own}return true}
+function trim(s){for(const id in s.inv)s.inv[id]=Math.min(s.inv[id],cap(s))}
+function demolish(s,key){const b=s.buildings[key];if(!b)return false;
+  s.money+=invested(b)/2;delete s.buildings[key];s.workers=Math.min(s.workers,beds(s));trim(s);return true}
 function hire(s,d){s.workers=Math.max(0,Math.min(beds(s),s.workers+d));return s.workers}
 
-function minute(s){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)return;s.money-=wage;
-  const n=needed(s),f=n?Math.min(1,s.workers/n):0;
-  s.raw+=Math.min(count(s,'source')*f,Math.max(0,cap(s)-s.raw-s.prod));
-  const use=Math.min(count(s,'production')*f,s.raw);s.raw-=use;s.prod+=use/2}
+// Eine Spielminute: erst Grundstoffe, dann Weiterverarbeitung in Zutaten-Reihenfolge.
+const order=[...Object.keys(goods),'own'];
+function minute(s,plan){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)return;s.money-=wage;
+  const n=needed(s),f=n?Math.min(1,s.workers/n):0,max=cap(s),inv=s.inv;
+  for(const{makes,level}of plan){const need=inputs(s,makes),free=Math.max(0,max-(inv[makes]||0));
+    let q=Math.min(level*f*(need.length?0.5:1),free);
+    for(const id of need)q=Math.min(q,(inv[id]||0)/(need[0]===need[1]?2:1));
+    if(q<=0)continue;for(const id of need)inv[id]-=q;inv[makes]=(inv[makes]||0)+q}}
 
 // Rechnet die vergangene Zeit nach (in ganzen Spielminuten, höchstens 8 echte Stunden).
 function advance(s,now){
   if(now<s.last){s.last=now;s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);return}
   const passed=Math.floor((now-s.last)/CFG.step),max=CFG.maxAway/CFG.step,n=Math.min(passed,max);
-  for(let i=0;i<n;i++)minute(s);
+  const plan=list(s).filter(b=>b.makes).sort((a,b)=>order.indexOf(a.makes)-order.indexOf(b.makes));
+  for(let i=0;i<n;i++)minute(s,plan);
   s.last=passed>max?now:s.last+passed*CFG.step;
   while(now>=s.eventAt&&s.queue.length<CFG.eventMax){addEvent(s);s.eventAt+=CFG.eventEvery}
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
-function sell(s,now){const n=Math.floor(s.prod+1e-9),sum=n*price(s,now);s.prod-=n;s.money+=sum;return sum}
+function sell(s,id,now){const n=amount(s,id);if(!n)return 0;const sum=n*price(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
+// Verkauft alles, was keine deiner Fabriken als Zutat braucht.
+const sellable=s=>{const u=used(s);return Object.keys(s.inv).filter(id=>amount(s,id)&&!u.has(id))};
+const sellTotal=(s,now)=>sellable(s).reduce((n,id)=>n+amount(s,id)*price(s,id,now),0);
+const sellAll=(s,now)=>sellable(s).reduce((n,id)=>n+sell(s,id,now),0);
 
 const clamp=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0));
 function answer(s,events,i,now){const e=events.find(x=>x.id===s.queue[0]),c=e&&e.choices[i];
@@ -62,12 +141,17 @@ function answer(s,events,i,now){const e=events.find(x=>x.id===s.queue[0]),c=e&&e
   const pct=clamp(c.price,30);if(pct)s.boost={pct,until:now+4*3600e3};
   s.queue.shift();return{money:s.money-before,price:pct,result:c.result}}
 
-function load(text){try{const s=JSON.parse(text),num=v=>Number.isFinite(v);
-  if(!s||s.v!==1||![s.money,s.raw,s.prod,s.workers,s.last,s.eventAt].every(num))return null;
-  if(typeof s.name!=='string'||!s.buildings||!Array.isArray(s.queue)||!Array.isArray(s.seen))return null;
-  if(!Object.entries(s.buildings).every(([k,t])=>CFG.buildings[t]&&buildable(k)))return null;
+// Liest den Spielstand. Alte Firmen (v1) behalten Name und Idee und beginnen neu.
+function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),str=v=>typeof v==='string';
+  if(!s||!str(s.name)||!str(s.idea)||!str(s.prodName))return null;
+  if(s.v===1){const n=newGame({name:s.name,idea:s.idea,product:s.prodName},now);n.reset=true;return n}
+  if(s.v!==2||![s.money,s.workers,s.last,s.eventAt].every(num)||!s.buildings||!s.inv||!Array.isArray(s.queue)||!Array.isArray(s.seen))return null;
+  if(!Array.isArray(s.recipe)||s.recipe.length!==2||!s.recipe.every(id=>goods[id]))return null;
+  if(!Object.entries(s.inv).every(([id,v])=>(goods[id]||id==='own')&&num(v)))return null;
+  if(!Object.entries(s.buildings).every(([k,b])=>b&&fits(b.type,k)&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?buildings[b.type].makes.includes(b.makes):!b.makes)))return null;
   return s}catch(e){return null}}
 
-const api={CFG,forest,water,road,buildable,count,beds,cap,needed,price,value,newGame,build,demolish,hire,advance,sell,answer,load};
+const api={CFG,forest,water,road,ground,fits,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
+  newGame,build,upgrade,setMakes,setRecipe,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);

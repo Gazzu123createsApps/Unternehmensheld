@@ -23,7 +23,7 @@ button:disabled{background:#b8ad9a;cursor:default}
 button.alt{background:var(--slate)}button.danger{background:var(--roof)}
 :focus-visible{outline:3px solid #ffb640;outline-offset:2px}
 .row>button{flex:0 0 72px}
-nav button{font-size:14px;padding:12px 4px;flex:1;background:var(--paper);color:var(--ink)}
+nav button{font-size:13px;padding:12px 4px;flex:1;background:var(--paper);color:var(--ink)}
 nav button[aria-pressed=true]{background:#ffd873}
 #sell{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
 #sheet{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));max-height:60%;overflow:auto;background:var(--paper);border-top:4px solid var(--wood);border-radius:18px 18px 0 0;padding:16px;display:grid;gap:10px;align-content:start}
@@ -37,6 +37,12 @@ h1,h2{font-size:20px;line-height:1.2}
 label{display:grid;gap:4px;font-weight:700}
 input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink)}
 #start[hidden]{display:none}
+.pick button{background:var(--paper);color:var(--ink);border:2px solid #cbb894;padding:8px}
+.pick button[aria-pressed=true]{background:#ffd873;border-color:var(--wood)}
+.pick{display:flex;flex-wrap:wrap;gap:6px}
+select{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink);width:100%}
+.good{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+.good small{display:block}
 #toast{position:fixed;left:16px;right:16px;top:96px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
 #toast:empty{display:none}
 </style>
@@ -45,7 +51,7 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 <canvas id="map" aria-label="Deine Firmeninsel"></canvas>
 <header>
  <div><b id="hMoney"></b><span>Geld</span></div>
- <div><b id="hRaw"></b><span id="lRaw"></span></div>
+ <div><b id="hStock"></b><span>Waren</span></div>
  <div><b id="hProd"></b><span id="lProd"></span></div>
  <div><b id="hWork"></b><span>Arbeiter</span></div>
 </header>
@@ -53,6 +59,7 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 <section id="sheet" hidden></section>
 <nav>
  <button data-tab="map" aria-pressed="true">Karte</button>
+ <button data-tab="stock">Lager</button>
  <button data-tab="events">Ereignisse</button>
  <button data-tab="firm">Firma</button>
 </nav>
@@ -62,8 +69,7 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
   <h1>Gründe deine Firma</h1>
   <label>Wie heißt sie?<input name="name" required maxlength="30" placeholder="z. B. Krümel und Co."></label>
   <label>Deine Geschäftsidee<textarea name="idea" required maxlength="300" rows="3" placeholder="z. B. Wir backen Brot für die ganze Stadt."></textarea></label>
-  <label>Welchen Rohstoff brauchst du?<input name="raw" required maxlength="14" placeholder="z. B. Mehl"></label>
-  <label>Was stellst du her?<input name="product" required maxlength="14" placeholder="z. B. Brot"></label>
+  <label>Was stellst du her?<input name="product" required maxlength="14" placeholder="z. B. Picknickkorb"></label>
   <button>Firma gründen</button>
  </form>
 </div>
@@ -75,12 +81,13 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
 const eur=n=>Math.floor(n).toLocaleString('de-DE')+' €';
 let S=null,tab='map',selected=null,island=null,islandKey='';
-try{S=UH.load(localStorage.getItem(KEY))}catch(e){}
+try{S=UH.load(localStorage.getItem(KEY),Date.now())}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
 let toastTimer;
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',3500)}
 const night=()=>{const h=new Date().getHours();return h>=18||h<6};
-const fill=t=>t.replaceAll('{prod}',S.prodName).replaceAll('{raw}',S.rawName).replaceAll('{firma}',S.name);
+const fill=t=>t.replaceAll('{prod}',S.prodName).replaceAll('{firma}',S.name);
+const gn=id=>UH.goodName(S,id),num=n=>n.toLocaleString('de-DE',{maximumFractionDigits:1});
 // Baut Elemente; Spielertexte landen immer nur als Text in der Seite.
 function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e}
 const btn=(text,fn,cls='',disabled=false)=>el('button',{type:'button',className:cls,onclick:fn,disabled},text);
@@ -118,7 +125,7 @@ cv.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old
  else{moved+=Math.hypot(now[0]-old[0],now[1]-old[1]);if(moved>8){view.x+=now[0]-old[0];view.y+=now[1]-old[1];clampView();redraw()}}});
 cv.addEventListener('pointerup',e=>{if(!fingers.delete(e.pointerId)||fingers.size||moved>8)return;
  const key=UHMap.tileAt((e.clientX-view.x)/view.s,(e.clientY-view.y)/view.s);
- if(!S||!key){selected=null}else if(!S.buildings[key]&&!UH.buildable(key)){selected=null;toast('Hier kann man nicht bauen.')}else selected=key;
+ if(!S||!key){selected=null}else if(!S.buildings[key]&&!UH.ground(key)){selected=null;toast('Hier kann man nicht bauen.')}else selected=key;
  tab='map';show();reveal()});
 // Schiebt das gewählte Feld über das Menü.
 function reveal(){if(!selected)return;const q=UHMap.corners(...selected.split(',').map(Number))[2],bottom=view.y+q[1]*view.s,top=$('sheet').getBoundingClientRect().top;
@@ -131,19 +138,41 @@ cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e
 
 // --- Blätter ---
 function header(){if(!S)return;$('hMoney').textContent=eur(S.money);
- $('hRaw').textContent=Math.floor(S.raw+1e-9);$('lRaw').textContent=S.rawName;
- $('hProd').textContent=Math.floor(S.prod+1e-9);$('lProd').textContent=S.prodName;
+ $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
+ $('hProd').textContent=num(UH.amount(S,'own'));$('lProd').textContent=S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
- const n=Math.floor(S.prod+1e-9);$('sell').disabled=!n;$('sell').textContent=n?'Verkaufen: '+eur(n*UH.price(S,Date.now())):'Noch nichts zu verkaufen'}
+ const sum=UH.sellTotal(S,Date.now());$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):'Noch nichts zu verkaufen'}
 function act(){save();show()}
-function workerRow(){return el('div',{className:'row'},btn('−',()=>{UH.hire(S,-1);act()},'alt',!S.workers),
- el('b',{},`${S.workers} eingestellt, ${UH.needed(S)} gebraucht`),btn('+',()=>{UH.hire(S,1);act()},'',S.workers>=UH.beds(S)))}
-function tileSheet(){const t=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
- if(t){const b=C.buildings[t];return[el('h2',{},b.name),el('p',{},b.text+(b.workers?`, braucht ${b.workers} Arbeiter`:'')),
-  btn(`Abreißen (+${eur(b.cost/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close]}
- return[el('h2',{},'Was willst du bauen?'),...Object.entries(C.buildings).map(([id,b])=>{
-  const x=btn('',()=>{if(UH.build(S,selected,id)){toast(b.name+' gebaut');selected=null;act()}},'build',S.money<b.cost);
-  x.replaceChildren(el('span',{},b.name,el('small',{},b.text+(b.workers?`, ${b.workers} Arbeiter`:''))),el('span',{},eur(b.cost)));return x}),close]}
+function workerRow(){const want=Math.min(UH.needed(S),UH.beds(S));
+ return el('div',{},el('div',{className:'row'},btn('−',()=>{UH.hire(S,-1);act()},'alt',!S.workers),
+  el('b',{},`${S.workers} eingestellt, ${UH.needed(S)} gebraucht`),btn('+',()=>{UH.hire(S,1);act()},'',S.workers>=UH.beds(S))),
+  el('div',{className:'row',style:'margin-top:8px'},btn('Alle nötigen einstellen',()=>{UH.hire(S,want-S.workers);act()},'',S.workers>=want)))}
+// Was ein Gebäude pro Minute verbraucht und herstellt.
+function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
+ if(!need.length)return`${num(out)} ${gn(b.makes)} pro Minute`;
+ const parts=need[0]===need[1]?[`${num(out*2)} ${gn(need[0])}`]:need.map(id=>`${num(out)} ${gn(id)}`);
+ return`aus ${parts.join(' und ')} werden ${num(out)} ${gn(b.makes)} pro Minute`}
+function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
+ if(!b)return[el('h2',{},UH.ground(selected)==='forest'?'Waldfeld':'Was willst du bauen?'),...Object.entries(C.buildings).filter(([id])=>UH.fits(id,selected)).map(([id,d])=>{
+  const x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',S.money<d.cost);
+  const what=d.text||(d.makes.map(gn).join(', '));
+  x.replaceChildren(el('span',{},d.name,el('small',{},what+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x}),close];
+ const d=C.buildings[b.type],up=UH.upgradeCost(b),parts=[el('h2',{},`${d.name} ${'★'.repeat(b.level)}`)];
+ if(d.makes&&b.type!=='own')parts.push(el('p',{},'Was soll hier entstehen?'),el('div',{className:'pick'},...d.makes.map(m=>{
+  const x=btn(gn(m),()=>{UH.setMakes(S,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
+ if(b.type==='own')parts.push(...[0,1].map(i=>{const sel=el('select',{onchange:e=>{if(!UH.setRecipe(S,i,e.target.value))toast('Nimm zwei verschiedene Waren.');act()}},
+   ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:S.recipe[i]===id},`${g.name} (${g.price} €)`)));
+  return el('label',{},`Zutat ${i+1} für ${S.prodName}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'));
+ parts.push(el('p',{},d.makes?flow(b):b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
+ if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
+ parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
+  btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
+ return parts}
+function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C.goods),'own'].filter(id=>UH.amount(S,id));
+ return[el('h2',{},'Dein Lager'),el('p',{},`Von jeder Ware passen ${num(UH.cap(S))} Stück hinein.`),
+  ...(ids.length?ids.map(id=>{const n=UH.amount(S,id);return el('div',{className:'good'},
+    el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.price(S,id,now)} € pro Stück${need.has(id)?', wird als Zutat gebraucht':''}`)),
+    btn(eur(n*UH.price(S,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(S,id,Date.now())));act()}))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
 function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
  if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
  return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
@@ -152,8 +181,7 @@ function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
 function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
  return[el('h2',{},S.name),el('p',{},S.idea),
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
-  el('p',{},`Verkaufspreis: ${eur(UH.price(S,now))} pro Stück${boost?` (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`:''}`),
-  el('p',{},`Lager: ${Math.floor(S.raw+S.prod)} von ${UH.cap(S)} Plätzen belegt`),
+  ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;selected=null;tab='map';show()}},'danger')]}
 function show(){
@@ -161,21 +189,22 @@ function show(){
  for(const b of document.querySelectorAll('nav button')){b.setAttribute('aria-pressed',b.dataset.tab===tab);
   if(b.dataset.tab==='events')b.textContent='Ereignisse'+(S&&S.queue.length?` (${S.queue.length})`:'')}
  const sheet=$('sheet');let parts=null;
- if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
+ if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
  sheet.hidden=!parts;$('sell').hidden=!!parts;
  if(parts){const top=sheet.scrollTop;sheet.replaceChildren(...parts);sheet.scrollTop=top}
  else{view.y+=lift;lift=0}
  redraw()}
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;show()};
-$('sell').onclick=()=>{const sum=UH.sell(S,Date.now());toast('Verkauft für '+eur(sum));act()};
+$('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
  S=UH.newGame(f,Date.now());e.target.reset();act();toast('Tippe auf ein freies Feld, um zu bauen.')};
 function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
- if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before)show()}redraw()}
+ if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 resize();tick();show();setInterval(tick,2000);
+if(S&&S.reset){delete S.reset;save();toast('Neue Regeln: Deine Firma startet von vorne.')}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

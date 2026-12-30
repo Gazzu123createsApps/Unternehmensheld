@@ -78,3 +78,10 @@ Farben, Symbole, Texte der Ereignisse, Aufbau des Codes.
 Stufe 2: Konten und Rangliste (Firebase). Stufe 3: tägliche KI-Ereignisse,
 möglichst über GitHub Actions (vorher prüfen: Kosten, Grenzen, Schutz vor
 Schummel-Texten). Noch offen: Verbindung zu Kursheld.
+
+## Erweiterung: Produktionsketten (deine Wünsche)
+30 Grundstoffe, weiterverarbeitete Waren in mehreren Stufen, je Gebäude wählbar,
+was entsteht; Sägewerk nur im Wald, Fischerhütte am Wasser; Gebäude Stufe 1–3;
+eigenes Produkt aus 2 Waren. Jede Ware hat ihren eigenen Lagerplatz. Alte Firmen
+beginnen neu (Name und Idee bleiben). Die Listen stehen oben in `game.js` und
+gelten anstelle der Gebäudetabelle weiter oben.
