@@ -154,7 +154,7 @@ function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   el('p',{},`Verkaufspreis: ${eur(UH.price(S,now))} pro Stück${boost?` (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`:''}`),
   el('p',{},`Lager: ${Math.floor(S.raw+S.prod)} von ${UH.cap(S)} Plätzen belegt`),
-  el('p',{},`Lohn: ${eur(S.workers*C.wage)} pro Stunde`),workerRow(),
+  el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;selected=null;tab='map';show()}},'danger')]}
 function show(){
  $('start').hidden=!!S;header();
@@ -175,7 +175,7 @@ function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before)show()}redraw()}
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
-resize();tick();show();setInterval(tick,5000);
+resize();tick();show();setInterval(tick,2000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>

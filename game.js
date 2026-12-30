@@ -1,11 +1,12 @@
 (function(root){
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
-const CFG={start:50000,price:80,wage:30,capBase:200,capStore:500,beds:6,maxAway:480,eventEvery:4*3600e3,eventMax:3,size:12,
+// step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
+const CFG={start:50000,price:80,wage:30,capBase:2000,capStore:5000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:4*3600e3,eventMax:3,size:12,
   buildings:{
-    source:{name:'Rohstoffquelle',cost:8000,workers:2,text:'liefert 60 Rohstoff pro Stunde'},
-    production:{name:'Produktion',cost:12000,workers:4,text:'macht aus 60 Rohstoff 30 Produkte pro Stunde'},
-    store:{name:'Lager',cost:5000,workers:0,text:'500 Plätze mehr'},
+    source:{name:'Rohstoffquelle',cost:8000,workers:2,text:'liefert 10 Rohstoff pro Minute'},
+    production:{name:'Produktion',cost:12000,workers:4,text:'macht aus 10 Rohstoff 5 Produkte pro Minute'},
+    store:{name:'Lager',cost:5000,workers:0,text:'5.000 Plätze mehr'},
     house:{name:'Wohnhaus',cost:6000,workers:0,text:'Platz für 6 Arbeiter'}}};
 // Fester Schmuck der Karte: hier kann man nicht bauen.
 const forest=new Set('0,0 1,0 2,0 0,1 1,1 0,2 3,0 6,0 0,8 0,9 0,10 0,11 1,11 2,11 1,9 11,11 11,10 10,11 11,8 9,11 4,0 11,6 6,2 4,10'.split(' '));
@@ -42,12 +43,12 @@ function minute(s){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)
   s.raw+=Math.min(count(s,'source')*f,Math.max(0,cap(s)-s.raw-s.prod));
   const use=Math.min(count(s,'production')*f,s.raw);s.raw-=use;s.prod+=use/2}
 
-// Rechnet die vergangene Zeit nach (ganze Minuten, höchstens 8 Stunden).
+// Rechnet die vergangene Zeit nach (in ganzen Spielminuten, höchstens 8 echte Stunden).
 function advance(s,now){
   if(now<s.last){s.last=now;s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);return}
-  const passed=Math.floor((now-s.last)/60e3),n=Math.min(passed,CFG.maxAway);
+  const passed=Math.floor((now-s.last)/CFG.step),max=CFG.maxAway/CFG.step,n=Math.min(passed,max);
   for(let i=0;i<n;i++)minute(s);
-  s.last=passed>CFG.maxAway?now:s.last+passed*60e3;
+  s.last=passed>max?now:s.last+passed*CFG.step;
   while(now>=s.eventAt&&s.queue.length<CFG.eventMax){addEvent(s);s.eventAt+=CFG.eventEvery}
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
