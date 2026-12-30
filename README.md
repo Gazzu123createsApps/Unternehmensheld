@@ -11,3 +11,9 @@ Gründe eine Firma, baue sie auf deiner Insel aus und verdiene Spielgeld.
 ## Zahlen ändern
 Preise, Löhne und Zeiten stehen oben in `game.js`, die Ereignisse in `events.js`.
 Nach Änderungen testen: `node --test tests/*.test.js`
+
+## Konten und Rangliste
+Nutzt die Kursheld-Konten. Damit es funktioniert, muss der Inhalt von `firebase-regeln.txt`
+einmal bei Firebase in die Regeln von Kursheld eingefügt werden (Projekt `kursheld-320e2` →
+Firestore Database → Regeln), direkt vor den letzten beiden schließenden Klammern `}`.
+Wenn Kursheld neue Regeln bekommt, muss dieser Abschnitt dabei bleiben.

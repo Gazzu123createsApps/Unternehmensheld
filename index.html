@@ -24,7 +24,7 @@ button:disabled{background:#b8ad9a;cursor:default}
 button.alt{background:var(--slate)}button.danger{background:var(--roof)}
 :focus-visible{outline:3px solid #ffb640;outline-offset:2px}
 .row>button{flex:0 0 72px}
-nav button{font-size:13px;padding:12px 4px;flex:1;background:var(--paper);color:var(--ink)}
+nav button{font-size:11.5px;padding:12px 2px;flex:1;background:var(--paper);color:var(--ink)}
 nav button[aria-pressed=true]{background:#ffd873}
 #done[hidden]{display:none}
 #sell,#done{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
@@ -46,6 +46,9 @@ input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:
 select{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink);width:100%}
 .good{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
 .good small{display:block}
+.account{display:grid;gap:10px}
+.rank{display:grid;grid-template-columns:2.2em 1fr auto;gap:8px;align-items:center;padding:8px;border-radius:10px;background:#fff}
+.rank.me{background:#ffd873}.rank small{display:block}
 .bad{color:var(--roof);font-weight:700}.ok{color:var(--grass);font-weight:700}
 details{border:2px solid #cbb894;border-radius:12px;background:#fff}
 summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
@@ -71,6 +74,7 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
  <button data-tab="stock">Lager</button>
  <button data-tab="events">Ereignisse</button>
  <button data-tab="firm">Firma</button>
+ <button data-tab="rank">Rangliste</button>
 </nav>
 <div id="toast" role="status"></div>
 <div id="start" hidden>
@@ -80,11 +84,14 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <label>Deine Geschäftsidee<textarea name="idea" required maxlength="300" rows="3" placeholder="z. B. Wir backen Brot für die ganze Stadt."></textarea></label>
   <label>Was stellst du her?<input name="product" required maxlength="14" placeholder="z. B. Picknickkorb"></label>
   <button>Firma gründen</button>
+  <button type="button" class="alt" id="haveAccount">Ich habe schon ein Konto</button>
+  <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=2"></script>
-<script src="events.js?v=2"></script>
-<script src="map.js?v=2"></script>
+<script src="game.js?v=3"></script>
+<script src="events.js?v=3"></script>
+<script src="map.js?v=3"></script>
+<script src="cloud.js?v=3"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -94,7 +101,8 @@ const pieces=new Map(); // fertig gezeichnete Landstücke
 let moving=[],busy=false; // Gebäude mit beweglichen Teilen
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 try{S=UH.load(localStorage.getItem(KEY),Date.now())}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
+const save=()=>{S.savedAt=Date.now();store();queuePush()};
 let toastTimer;
 function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',3500)}
 const night=()=>{const h=new Date().getHours();return h>=18||h<6};
@@ -223,7 +231,7 @@ function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{s
    ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:S.recipe[i]===id},`${g.name} (${g.price} €)`)));
   return el('label',{},`Zutat ${i+1} für ${S.prodName}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'));
  if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
- parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
+ parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr, höchstens +${C.shopMax} %.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
  if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
  parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
   btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
@@ -245,30 +253,77 @@ function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
   el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
-  btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
+  btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){clearTimeout(pushTimer);pushTimer=null;if(user)UHCloud.remove(user.uid).catch(e=>toast(UHCloud.message(e)));try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
+// --- Konto und Rangliste ---
+let user=null,list=null,listError='',pushTimer=null,pushing=false,lastPush=0;
+const USED='uh.online';
+// Höchstens alle 30 Sekunden hochladen, das reicht und schont das kostenlose Firebase-Kontingent.
+function queuePush(){if(!user||!S||pushTimer)return;pushTimer=setTimeout(push,Math.max(2000,lastPush+30000-Date.now()))}
+function adopt(remote){const s=UH.load(remote.state,Date.now());if(!s)return false;s.owner=user.uid;s.synced=remote.savedAt;S=s;pieces.clear();selected=null;store();return true}
+async function push(){clearTimeout(pushTimer);pushTimer=null;if(!user||!S||pushing||S.owner!==user.uid)return;pushing=true;lastPush=Date.now();
+ const savedAt=S.savedAt||Date.now(),mine=S;
+ try{const newer=await UHCloud.write(user.uid,mine.synced||0,JSON.stringify(mine),savedAt,{name:user.name.slice(0,20),company:mine.name.slice(0,30),worth:Math.max(0,Math.floor(UH.value(mine)))});
+  if(S===mine){if(newer){if(adopt(newer)){toast('Stand vom anderen Gerät geladen.');show()}}else{S.synced=savedAt;store()}}}
+ catch(e){toast(UHCloud.message(e))}
+ pushing=false}
+// Nach dem Anmelden: Welcher Spielstand gilt, der vom Gerät oder der von online?
+async function onUser(u){user=u;list=null;listError='';
+ if(!u){show();return}
+ try{localStorage.setItem(USED,'1')}catch(e){}
+ try{const remote=await UHCloud.read(u.uid);
+  if(S&&S.owner&&S.owner!==u.uid){S=null;pieces.clear();try{localStorage.removeItem(KEY)}catch(e){}}
+  if(remote){
+   if(S&&S.owner===u.uid&&S.synced===remote.savedAt){} // das Gerät ist auf dem neuesten Stand oder weiter
+   else if(S&&!S.owner&&!confirm('Auf diesem Gerät gibt es eine andere Firma. Deine Online-Firma laden? Die vom Gerät wird dann ersetzt.')){await UHCloud.logout();return}
+   else adopt(remote)}
+  else if(S){S.owner=u.uid;S.synced=0;save()}
+  if(S){UH.advance(S,Date.now());save();push()}}
+ catch(e){toast(UHCloud.message(e))}
+ show();if(tab==='rank')loadRanking()}
+async function connect(){try{await UHCloud.start(onUser);return true}catch(e){listError='Keine Verbindung zum Server.';toast(listError);return false}}
+async function loadRanking(){if(!user)return;if(S)await push();
+ try{list=await UHCloud.ranking();listError=''}catch(e){list=null;listError=UHCloud.message(e)}show()}
+// Das Anmeldeformular wird nur einmal gebaut, damit beim Neuzeichnen nichts Getipptes verloren geht.
+const account=(()=>{const name=el('input',{maxLength:16,autocomplete:'username'}),pw=el('input',{type:'password',autocomplete:'current-password'});
+ const go=async how=>{if(!UHCloud.nameOk(name.value.trim())){toast('Name: 3 bis 16 Zeichen, nur Buchstaben, Zahlen, _ und -.');return}
+  if(pw.value.length<6){toast('Das Passwort braucht mindestens 6 Zeichen.');return}
+  if(!await connect())return;try{await UHCloud[how](name.value.trim(),pw.value);pw.value=''}catch(e){toast(UHCloud.message(e))}};
+ const form=el('form',{className:'account',onsubmit:e=>{e.preventDefault();go('login')}},el('label',{},'Name',name),el('label',{},'Passwort',pw),
+  el('button',{},'Anmelden'),btn('Neues Konto anlegen',()=>go('register'),'alt'));return form})();
+function rankSheet(){if(!user)return[el('h2',{},'Rangliste'),el('p',{},'Melde dich mit deinem Kursheld-Konto an oder lege ein neues an. Dein Spielstand wird dann online gespeichert.'),account];
+ return[el('h2',{},'Rangliste'),el('p',{},`Angemeldet als ${user.name}`),
+  ...(listError?[el('p',{className:'bad'},listError)]:!list?[el('p',{},'Lädt …')]:list.map((r,i)=>el('div',{className:'rank'+(r.uid===user.uid?' me':'')},
+   el('b',{},`${i+1}.`),el('div',{},el('b',{},r.company),el('small',{},r.name)),el('b',{},eur(r.worth))))),
+  btn('Aktualisieren',loadRanking,'alt'),btn('Abmelden',async()=>{await push();await UHCloud.logout();try{localStorage.removeItem(USED)}catch(e){}},'danger')]}
+$('haveAccount').onclick=()=>{$('startLogin').replaceChildren(account);connect()};
+
 function show(){
  $('start').hidden=!!S;header();
+ if(!S&&account.parentNode!==$('startLogin'))$('startLogin').replaceChildren();
  for(const b of document.querySelectorAll('nav button')){b.setAttribute('aria-pressed',b.dataset.tab===tab);
   if(b.dataset.tab==='events')b.textContent='Ereignisse'+(S&&S.queue.length?` (${S.queue.length})`:'')}
  const sheet=$('sheet');let parts=null;
- if(S&&landSel&&tab==='map')parts=landSheet();else if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
+ if(S&&landSel&&tab==='map')parts=landSheet();else if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&tab==='rank')parts=rankSheet();else if(S&&selected)parts=tileSheet();
  sheet.hidden=!parts;$('sell').hidden=!!parts||roadMode;$('done').hidden=!!parts||!roadMode;
  if(parts){const top=sheet.scrollTop;sheet.replaceChildren(...parts);sheet.scrollTop=top}
  else{view.y+=lift;lift=0}
  redraw()}
-for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;landSel=null;roadMode=false;show()};
+for(const b of document.querySelectorAll('nav button'))b.onclick=async()=>{tab=b.dataset.tab;selected=null;landSel=null;roadMode=false;show();if(tab==='rank'&&await connect())loadRanking()};
 // Oben auf „Waren“ tippen zeigt, wie viel man wovon hat.
 $('openStock').onclick=()=>{if(!S)return;tab=tab==='stock'?'map':'stock';selected=null;landSel=null;roadMode=false;show()};
 $('done').onclick=()=>{roadMode=false;show()};
 $('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
- S=UH.newGame(f,Date.now());e.target.reset();act();toast('Baue ein Lager und verbinde deine Fabriken mit Wegen.')};
+ S=UH.newGame(f,Date.now());if(user){S.owner=user.uid;S.synced=0}e.target.reset();act();toast('Baue ein Lager und verbinde deine Fabriken mit Wegen.')};
 function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+document.addEventListener('visibilitychange',async()=>{if(document.hidden){push();return}
+ if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}tick()});
 resize();tick();show();setInterval(tick,2000);
+// Wer schon einmal angemeldet war, wird gleich wieder verbunden.
+try{if(localStorage.getItem(USED))connect()}catch(e){}
 // Etwa 30 Bilder pro Sekunde, aber nur wenn etwas arbeitet und das Spiel sichtbar ist.
 let last=0;function play(now){requestAnimationFrame(play);if(busy&&!calm&&!document.hidden&&now-last>32){last=now;paint(false)}}
 requestAnimationFrame(play);

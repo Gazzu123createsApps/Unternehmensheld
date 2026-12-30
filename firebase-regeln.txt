@@ -1,0 +1,23 @@
+    // ---------- Unternehmensheld: Anfang ----------
+    // Spielstand: nur der Spieler selbst.
+    match /uh_users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid && notDeleted()
+        && request.resource.data.keys().hasOnly(['state', 'savedAt'])
+        && request.resource.data.state is string && request.resource.data.state.size() < 200000
+        && request.resource.data.savedAt is number;
+    }
+    // Rangliste: alle Angemeldeten dürfen lesen, jeder schreibt nur seinen eigenen Eintrag.
+    match /uh_rank/{uid} {
+      allow read: if signedIn();
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid && notDeleted()
+        && request.resource.data.keys().hasOnly(['name', 'company', 'worth', 'updatedAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && request.resource.data.company is string && request.resource.data.company.size() <= 30
+        && request.resource.data.worth is number && request.resource.data.worth >= 0
+        && request.resource.data.worth < 1000000000000
+        && request.resource.data.updatedAt is number;
+    }
+    // ---------- Unternehmensheld: Ende ----------

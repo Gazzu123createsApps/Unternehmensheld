@@ -2,7 +2,7 @@
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
-const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,size:12,maxLevel:3,
+const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
   chunk:6,landCost:10000,shopCost:4000,roadCost:200,villageBuys:5};
 // Diese Waren kaufen Dörfer.
@@ -190,7 +190,7 @@ function advance(s,now){
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
 // Alle angeschlossenen Läden zählen zusammen: jeder weitere Laden und jede Stufe bringt +10 %.
-const shopBonus=(s,net=network(s))=>Math.max(0,Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)-1)*CFG.shopBonus;
+const shopBonus=(s,net=network(s))=>Math.min(CFG.shopMax,Math.max(0,Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)-1)*CFG.shopBonus);
 const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
 function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;return sum}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.

@@ -80,3 +80,4 @@ test('Aktiv ist nur, was wirklich arbeitet',()=>{const s=rich();G.build(s,'3,3',
 test('Alle Skripte tragen dieselbe Versionsnummer',()=>{const fs=require('fs'),read=f=>fs.readFileSync(require('path').join(__dirname,'..',f),'utf8');
   const page=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),v=page[0].split('?v=')[1];
   assert.ok(v);for(const f of page){assert.ok(f.endsWith('?v='+v),f);assert.ok(read('sw.js').includes("'"+f+"'"),f)}});
+test('Laden-Aufschlag hoechstens +100 %',()=>{const s=rich();wire(s);for(let x=0;x<8;x++){delete s.roads[x+',3'];G.build(s,x+',3','shop');G.upgrade(s,x+',3');G.upgrade(s,x+',3')}assert.equal(G.shopBonus(s),100)});
