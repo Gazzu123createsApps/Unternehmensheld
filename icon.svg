@@ -1,21 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs>
- <radialGradient id="bg" cx="50%" cy="56%" r="70%"><stop offset="0" stop-color="#5cc3f5"/><stop offset="1" stop-color="#1b3a66"/></radialGradient>
- <linearGradient id="cape" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a3c"/><stop offset="1" stop-color="#a8202a"/></linearGradient>
- <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#f0a314"/></linearGradient>
-</defs>
-<rect width="512" height="512" fill="url(#bg)"/>
-<g fill="#fff" opacity=".13"><path d="M256 290L196 -40H316zM256 290L520 -20L560 100zM256 290L560 290V410zM256 290L-48 410V290zM256 290L-48 100L-8 -20z"/></g>
-<g stroke="#14263f" stroke-width="11" stroke-linejoin="round">
- <path fill="url(#cape)" d="M140 222C118 300 80 370 34 432C90 420 112 468 166 452C196 486 226 450 256 470C286 450 316 486 346 452C400 468 422 420 478 432C432 370 394 300 372 222z"/>
- <path fill="none" stroke-width="8" opacity=".35" d="M120 300C112 360 130 410 166 452M392 300C400 360 382 410 346 452"/>
- <path fill="#b9502f" d="M322 130h52v130h-52z"/><path fill="#14263f" d="M314 122h68v24h-68z"/>
- <path fill="#fff7ea" d="M128 408V238L208 184V238L288 184V238L384 184V408z"/>
- <path fill="#f0573f" d="M128 238L208 184V238zM208 238L288 184V238zM288 238L384 184V238z"/>
- <path fill="#7a4a2a" d="M230 408V378a26 26 0 0 1 52 0V408z"/>
- <path fill="#8fd3f8" d="M150 338h50v42h-50zM312 338h50v42h-50z"/>
- <path fill="url(#gold)" d="M256 244l17 35 39 5-28 27 7 39-35-19-35 19 7-39-28-27 39-5z"/>
- <path fill="#63a844" d="M96 408h320l-30 34H126z"/>
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="100" y1="100" x2="412" y2="412"><stop offset="0" stop-color="#22d3ee"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs>
+<rect width="512" height="512" fill="#0a1029"/>
+<g fill="none" stroke="url(#g)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M116 392V248l94 56v-56l94 56V128h80v264z"/>
+ <path d="M222 392v-34a34 34 0 0 1 68 0v34"/>
 </g>
-<g fill="#fff"><circle cx="360" cy="94" r="26"/><circle cx="392" cy="68" r="34"/><circle cx="434" cy="76" r="24"/></g>
 </svg>
