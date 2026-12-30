@@ -1,0 +1,24 @@
+const test=require('node:test'),assert=require('node:assert');
+const G=require('../game.js'),EVENTS=require('../events.js');
+const H=3600e3,T=1e12;
+const neu=()=>G.newGame({name:'A',idea:'B',raw:'Mehl',product:'Brot'},T);
+const setup=()=>{const s=neu();G.build(s,'2,2','source');G.build(s,'3,2','production');G.build(s,'2,3','house');G.build(s,'3,3','house');G.hire(s,6);return s};
+
+test('Start: 50000 und ein Ereignis',()=>{const s=neu();assert.equal(s.money,50000);assert.equal(s.queue.length,1)});
+test('Bauen kostet, belegte und verbotene Felder gehen nicht',()=>{const s=neu();assert.ok(G.build(s,'2,2','source'));assert.equal(s.money,42000);
+  assert.ok(!G.build(s,'2,2','store'));assert.ok(!G.build(s,'0,0','store'));assert.ok(!G.build(s,'3,6','store'));assert.ok(!G.build(s,'12,1','store'))});
+test('Abreissen gibt die Haelfte und entlaesst ueberzaehlige Arbeiter',()=>{const s=setup();const m=s.money;G.demolish(s,'3,3');assert.equal(s.money,m+3000);assert.equal(s.workers,6);G.demolish(s,'2,3');assert.equal(s.workers,0)});
+test('Arbeiter nur bis zur Zahl der Wohnplaetze',()=>{const s=neu();assert.equal(G.hire(s,3),0);G.build(s,'2,3','house');G.hire(s,99);assert.equal(s.workers,6)});
+test('Eine Stunde: 30 Produkte, 180 Lohn',()=>{const s=setup(),m=s.money;G.advance(s,T+H);assert.ok(Math.abs(s.prod-30)<1e-6);assert.ok(Math.abs(m-s.money-180)<1e-6)});
+test('Halbe Belegschaft, halbe Produktion',()=>{const s=setup();G.hire(s,-3);G.advance(s,T+H);assert.ok(Math.abs(s.prod-15)<1e-6)});
+test('Hoechstens 8 Stunden, Lager 200 begrenzt',()=>{const s=setup(),m=s.money;G.advance(s,T+100*H);assert.ok(s.prod+s.raw<=200+1e-6);assert.ok(m-s.money<=8*180+1e-6);assert.equal(s.queue.length,3)});
+test('Uhr zurueckgestellt: nichts passiert',()=>{const s=setup(),m=s.money;G.advance(s,T-5*H);assert.equal(s.money,m);assert.equal(s.prod,0);G.advance(s,T-4*H);assert.ok(s.prod>0)});
+test('Haeufiges Nachrechnen verliert keine Zeit',()=>{const s=setup();for(let t=T;t<=T+H;t+=7000)G.advance(s,t);G.advance(s,T+H);assert.ok(Math.abs(s.prod-30)<1e-6)});
+test('Ohne Lohngeld ruht die Produktion, Geld bleibt >= 0',()=>{const s=setup();s.money=1;G.advance(s,T+H);assert.equal(s.money,1);assert.equal(s.prod,0)});
+test('Verkaufen: 80 pro ganzes Produkt',()=>{const s=setup();s.prod=10.5;const m=s.money;assert.equal(G.sell(s,T),800);assert.equal(s.money,m+800);assert.equal(s.prod,0.5)});
+test('Ereignis: Grenzen gelten auch bei unsinnigen Werten',()=>{const s=neu();s.queue=['x'];G.answer(s,[{id:'x',choices:[{money:999,price:999}]}],0,T);
+  assert.equal(s.money,55000);assert.equal(G.price(s,T),104);assert.equal(G.price(s,T+4*H),80);assert.equal(s.queue.length,0);
+  s.queue=['x'];s.money=10;G.build(s,'0,3','x');s.buildings['0,3']='production';G.answer(s,[{id:'x',choices:[{money:-999}]}],0,T);assert.equal(s.money,0)});
+test('20 Ereignisse mit 2-3 erlaubten Antworten',()=>{assert.equal(EVENTS.length,20);assert.equal(new Set(EVENTS.map(e=>e.id)).size,20);
+  for(const e of EVENTS){assert.ok(e.choices.length>=2&&e.choices.length<=3,e.id);for(const c of e.choices){assert.ok(Math.abs(c.money||0)<=10,e.id);assert.ok(Math.abs(c.price||0)<=30,e.id);assert.ok(c.label&&c.result,e.id)}}});
+test('Kaputter Speicherstand wird abgelehnt',()=>{for(const x of[null,'{',  '{}','{"v":1,"money":"viel"}'])assert.equal(G.load(x),null);assert.ok(G.load(JSON.stringify(neu())))});

@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Unternehmensheld</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#24436b">
+<style>
+:root{--ink:#24303d;--paper:#fff8ea;--wood:#7a4a2a;--roof:#b93f2f;--slate:#40586a;--grass:#3f7f2f}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden}
+body{font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;color:var(--ink);background:#8fd3f8}
+#map{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:4px;background:var(--paper);border:3px solid var(--wood);border-radius:14px;padding:6px;text-align:center}
+header b{display:block;font-size:17px;white-space:nowrap}
+header span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--wood);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:8px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px;background:var(--grass);color:#fff;min-height:48px;cursor:pointer}
+button:disabled{background:#b8ad9a;cursor:default}
+button.alt{background:var(--slate)}button.danger{background:var(--roof)}
+:focus-visible{outline:3px solid #ffb640;outline-offset:2px}
+.row>button{flex:0 0 72px}
+nav button{font-size:14px;padding:12px 4px;flex:1;background:var(--paper);color:var(--ink)}
+nav button[aria-pressed=true]{background:#ffd873}
+#sell{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
+#sheet{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));max-height:60%;overflow:auto;background:var(--paper);border-top:4px solid var(--wood);border-radius:18px 18px 0 0;padding:16px;display:grid;gap:10px;align-content:start}
+#sheet[hidden]{display:none}
+h1,h2{font-size:20px;line-height:1.2}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.build{display:flex;justify-content:space-between;gap:12px;text-align:left}
+.build small{display:block;font-weight:400}
+#start{position:fixed;inset:0;overflow:auto;background:linear-gradient(#8fd3f8,#fff6e4);padding:24px 16px}
+#start form{max-width:420px;margin:auto;display:grid;gap:12px;background:var(--paper);border:3px solid var(--wood);border-radius:18px;padding:18px}
+label{display:grid;gap:4px;font-weight:700}
+input,textarea{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;background:#fff;color:var(--ink)}
+#start[hidden]{display:none}
+#toast{position:fixed;left:16px;right:16px;top:96px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
+#toast:empty{display:none}
+</style>
+</head>
+<body>
+<canvas id="map" aria-label="Deine Firmeninsel"></canvas>
+<header>
+ <div><b id="hMoney"></b><span>Geld</span></div>
+ <div><b id="hRaw"></b><span id="lRaw"></span></div>
+ <div><b id="hProd"></b><span id="lProd"></span></div>
+ <div><b id="hWork"></b><span>Arbeiter</span></div>
+</header>
+<button id="sell">Alles verkaufen</button>
+<section id="sheet" hidden></section>
+<nav>
+ <button data-tab="map" aria-pressed="true">Karte</button>
+ <button data-tab="events">Ereignisse</button>
+ <button data-tab="firm">Firma</button>
+</nav>
+<div id="toast" role="status"></div>
+<div id="start" hidden>
+ <form id="found">
+  <h1>Gründe deine Firma</h1>
+  <label>Wie heißt sie?<input name="name" required maxlength="30" placeholder="z. B. Krümel und Co."></label>
+  <label>Deine Geschäftsidee<textarea name="idea" required maxlength="300" rows="3" placeholder="z. B. Wir backen Brot für die ganze Stadt."></textarea></label>
+  <label>Welchen Rohstoff brauchst du?<input name="raw" required maxlength="14" placeholder="z. B. Mehl"></label>
+  <label>Was stellst du her?<input name="product" required maxlength="14" placeholder="z. B. Brot"></label>
+  <button>Firma gründen</button>
+ </form>
+</div>
+<script src="game.js"></script>
+<script src="events.js"></script>
+<script src="map.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
+const eur=n=>Math.floor(n).toLocaleString('de-DE')+' €';
+let S=null,tab='map',selected=null,island=null,islandKey='';
+try{S=UH.load(localStorage.getItem(KEY))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Speichern geht gerade nicht.')}};
+let toastTimer;
+function toast(t){$('toast').textContent=t;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').textContent='',3500)}
+const night=()=>{const h=new Date().getHours();return h>=18||h<6};
+const fill=t=>t.replaceAll('{prod}',S.prodName).replaceAll('{raw}',S.rawName).replaceAll('{firma}',S.name);
+// Baut Elemente; Spielertexte landen immer nur als Text in der Seite.
+function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e}
+const btn=(text,fn,cls='',disabled=false)=>el('button',{type:'button',className:cls,onclick:fn,disabled},text);
+
+// --- Karte ---
+const cv=$('map'),g=cv.getContext('2d');
+let view={s:1,x:0,y:0},vw=0,vh=0;
+function resize(){const d=devicePixelRatio||1;vw=innerWidth;vh=innerHeight;cv.width=vw*d;cv.height=vh*d;
+ const s=Math.max(vw/880,Math.min(.9,vh/900));view={s,x:vw/2-460*s,y:vh/2-312*s};paint()}
+function clampView(){view.s=Math.max(vw/1000,Math.min(2.6,view.s));
+ const cx=Math.max(80,Math.min(840,(vw/2-view.x)/view.s)),cy=Math.max(90,Math.min(540,(vh/2-view.y)/view.s));
+ view.x=vw/2-cx*view.s;view.y=vh/2-cy*view.s}
+function paint(){const d=devicePixelRatio||1,dark=night();
+ const key=dark+JSON.stringify(S?S.buildings:{});
+ if(key!==islandKey){island=UHMap.render(S?S.buildings:{},dark);islandKey=key}
+ g.setTransform(d,0,0,d,0,0);
+ const sky=g.createLinearGradient(0,0,0,vh);(dark?['#0e1440','#2b2d6e','#6a4a86']:['#8fd3f8','#cdeefd','#fff6e4']).forEach((c,i)=>sky.addColorStop(i/2,c));
+ g.fillStyle=sky;g.fillRect(0,0,vw,vh);
+ if(dark){g.fillStyle='#ffffffaa';for(let i=0;i<70;i++)g.fillRect((i*137)%vw,(i*89)%(vh*.6),2,2);
+  g.fillStyle='#fbf4d4';g.beginPath();g.arc(vw-50,130,22,0,7);g.fill()}
+ else for(const[x,y]of[[.15,.2],[.8,.26],[.3,.8]]){g.fillStyle='#ffffffcc';for(const[dx,dy,r]of[[0,0,18],[22,-8,23],[46,0,16]]){g.beginPath();g.arc(vw*x+dx,vh*y+dy,r,0,7);g.fill()}}
+ g.translate(view.x,view.y);g.scale(view.s,view.s);
+ g.drawImage(island,0,0,UHMap.WW,UHMap.WH);
+ if(selected){const p=UHMap.corners(...selected.split(',').map(Number));g.beginPath();p.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();
+  g.fillStyle='#ffd87366';g.fill();g.strokeStyle='#fff';g.lineWidth=3;g.stroke()}}
+// Ein Finger schiebt, zwei Finger vergrößern, kurzes Tippen wählt ein Feld.
+const fingers=new Map();let moved=0,frame=0;
+const redraw=()=>{if(!frame)frame=requestAnimationFrame(()=>{frame=0;paint()})};
+function zoom(f,px,py){const s=Math.max(vw/1000,Math.min(2.6,view.s*f)),k=s/view.s;view={s,x:px-(px-view.x)*k,y:py-(py-view.y)*k};clampView();redraw()}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}if(!fingers.size)moved=0;fingers.set(e.pointerId,[e.clientX,e.clientY])});
+cv.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old)return;const now=[e.clientX,e.clientY];
+ const other=[...fingers].find(([id])=>id!==e.pointerId);fingers.set(e.pointerId,now);
+ if(other){const o=other[1],a=Math.hypot(old[0]-o[0],old[1]-o[1]),b=Math.hypot(now[0]-o[0],now[1]-o[1]);moved=99;
+  view.x+=(now[0]-old[0])/2;view.y+=(now[1]-old[1])/2;if(a>0)zoom(b/a,(now[0]+o[0])/2,(now[1]+o[1])/2)}
+ else{moved+=Math.hypot(now[0]-old[0],now[1]-old[1]);if(moved>8){view.x+=now[0]-old[0];view.y+=now[1]-old[1];clampView();redraw()}}});
+cv.addEventListener('pointerup',e=>{if(!fingers.delete(e.pointerId)||fingers.size||moved>8)return;
+ const key=UHMap.tileAt((e.clientX-view.x)/view.s,(e.clientY-view.y)/view.s);
+ if(!S||!key){selected=null}else if(!S.buildings[key]&&!UH.buildable(key)){selected=null;toast('Hier kann man nicht bauen.')}else selected=key;
+ tab='map';show();reveal()});
+// Schiebt das gewählte Feld über das Menü.
+function reveal(){if(!selected)return;const q=UHMap.corners(...selected.split(',').map(Number))[2],bottom=view.y+q[1]*view.s,top=$('sheet').getBoundingClientRect().top;
+ if(bottom>top-8){const d=bottom-top+8;view.y-=d;lift+=d;redraw()}}
+let lift=0;
+// Sonst trifft derselbe Tipp gleich noch das Menü, das sich unter dem Finger öffnet.
+cv.addEventListener('touchend',e=>e.preventDefault(),{passive:false});
+cv.addEventListener('pointercancel',e=>{fingers.delete(e.pointerId);moved=99});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
+
+// --- Blätter ---
+function header(){if(!S)return;$('hMoney').textContent=eur(S.money);
+ $('hRaw').textContent=Math.floor(S.raw+1e-9);$('lRaw').textContent=S.rawName;
+ $('hProd').textContent=Math.floor(S.prod+1e-9);$('lProd').textContent=S.prodName;
+ $('hWork').textContent=S.workers+' / '+UH.beds(S);
+ const n=Math.floor(S.prod+1e-9);$('sell').disabled=!n;$('sell').textContent=n?'Verkaufen: '+eur(n*UH.price(S,Date.now())):'Noch nichts zu verkaufen'}
+function act(){save();show()}
+function workerRow(){return el('div',{className:'row'},btn('−',()=>{UH.hire(S,-1);act()},'alt',!S.workers),
+ el('b',{},`${S.workers} eingestellt, ${UH.needed(S)} gebraucht`),btn('+',()=>{UH.hire(S,1);act()},'',S.workers>=UH.beds(S)))}
+function tileSheet(){const t=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
+ if(t){const b=C.buildings[t];return[el('h2',{},b.name),el('p',{},b.text+(b.workers?`, braucht ${b.workers} Arbeiter`:'')),
+  btn(`Abreißen (+${eur(b.cost/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close]}
+ return[el('h2',{},'Was willst du bauen?'),...Object.entries(C.buildings).map(([id,b])=>{
+  const x=btn('',()=>{if(UH.build(S,selected,id)){toast(b.name+' gebaut');selected=null;act()}},'build',S.money<b.cost);
+  x.replaceChildren(el('span',{},b.name,el('small',{},b.text+(b.workers?`, ${b.workers} Arbeiter`:''))),el('span',{},eur(b.cost)));return x}),close]}
+function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
+ if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
+ return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
+  const info=[c.money?`Geld ${c.money>0?'+':''}${c.money} %`:'',c.price?`Preis ${c.price>0?'+':''}${c.price} %`:''].filter(Boolean).join(', ');
+  return btn(fill(c.label)+(info?` (${info})`:''),()=>{const r=UH.answer(S,UH_EVENTS,i,Date.now());if(r)toast(fill(r.result));act()},i?'alt':'')})]}
+function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
+ return[el('h2',{},S.name),el('p',{},S.idea),
+  el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
+  el('p',{},`Verkaufspreis: ${eur(UH.price(S,now))} pro Stück${boost?` (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`:''}`),
+  el('p',{},`Lager: ${Math.floor(S.raw+S.prod)} von ${UH.cap(S)} Plätzen belegt`),
+  el('p',{},`Lohn: ${eur(S.workers*C.wage)} pro Stunde`),workerRow(),
+  btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){try{localStorage.removeItem(KEY)}catch(e){}S=null;selected=null;tab='map';show()}},'danger')]}
+function show(){
+ $('start').hidden=!!S;header();
+ for(const b of document.querySelectorAll('nav button')){b.setAttribute('aria-pressed',b.dataset.tab===tab);
+  if(b.dataset.tab==='events')b.textContent='Ereignisse'+(S&&S.queue.length?` (${S.queue.length})`:'')}
+ const sheet=$('sheet');let parts=null;
+ if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&selected)parts=tileSheet();
+ sheet.hidden=!parts;$('sell').hidden=!!parts;
+ if(parts){const top=sheet.scrollTop;sheet.replaceChildren(...parts);sheet.scrollTop=top}
+ else{view.y+=lift;lift=0}
+ redraw()}
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;show()};
+$('sell').onclick=()=>{const sum=UH.sell(S,Date.now());toast('Verkauft für '+eur(sum));act()};
+$('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
+ for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
+ S=UH.newGame(f,Date.now());e.target.reset();act();toast('Tippe auf ein freies Feld, um zu bauen.')};
+function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
+ if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before)show()}redraw()}
+addEventListener('resize',resize);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+resize();tick();show();setInterval(tick,5000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
