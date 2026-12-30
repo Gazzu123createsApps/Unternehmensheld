@@ -28,10 +28,11 @@ nav button[aria-pressed=true]{background:#ffd873}
 #sell{position:fixed;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 4px 0 #0004}
 #sheet{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));max-height:60%;overflow:auto;background:var(--paper);border-top:4px solid var(--wood);border-radius:18px 18px 0 0;padding:16px;display:grid;gap:10px;align-content:start}
 #sheet[hidden]{display:none}
+@media(min-width:700px){#sheet{left:50%;right:auto;width:600px;transform:translateX(-50%)}}
 h1,h2{font-size:20px;line-height:1.2}
 .row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
 .build{display:flex;justify-content:space-between;gap:12px;text-align:left}
-.build small{display:block;font-weight:400}.build>span:last-child{white-space:nowrap}
+.build small{display:block;font-weight:400;margin-top:4px}.build>span:last-child{white-space:nowrap}
 #start{position:fixed;inset:0;overflow:auto;background:linear-gradient(#8fd3f8,#fff6e4);padding:24px 16px}
 #start form{max-width:420px;margin:auto;display:grid;gap:12px;background:var(--paper);border:3px solid var(--wood);border-radius:18px;padding:18px}
 label{display:grid;gap:4px;font-weight:700}
@@ -45,8 +46,8 @@ select{font:inherit;padding:10px;border:2px solid #cbb894;border-radius:8px;back
 .good small{display:block}
 details{border:2px solid #cbb894;border-radius:12px;background:#fff}
 summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
-details[open]{display:grid;gap:8px;padding:0 8px 8px}
-details[open] summary{margin:0 -8px}
+.options{display:grid;gap:12px;padding:0 10px 10px}
+.options .build{width:100%;padding:14px}
 #toast{position:fixed;left:16px;right:16px;top:96px;background:var(--ink);color:#fff;padding:12px;border-radius:12px;text-align:center;pointer-events:none}
 #toast:empty{display:none}
 </style>
@@ -166,7 +167,7 @@ function buildSheet(close){const forestTile=UH.ground(selected)==='forest';
  const isRaw=([,d])=>d.makes&&d.makes[0]!=='own'&&!C.goods[d.makes[0]].in;
  const isMaker=([,d])=>d.makes&&d.makes[0]!=='own'&&!!C.goods[d.makes[0]].in;
  const group=(id,title,list)=>{if(!list.length)return'';
-  const x=el('details',{open:openGroup===id||forestTile},el('summary',{},`${title} (${list.length})`),...list.map(option));
+  const x=el('details',{open:openGroup===id||forestTile},el('summary',{},`${title} (${list.length})`),el('div',{className:'options'},...list.map(option)));
   x.ontoggle=()=>{if(x.open){openGroup=id;for(const o of $('sheet').querySelectorAll('details'))if(o!==x)o.open=false}else if(openGroup===id)openGroup=null};return x};
  return[el('h2',{},forestTile?'Waldfeld':'Was willst du bauen?'),group('raw','Grundstoffe',all.filter(isRaw)),group('make','Verarbeitung',all.filter(isMaker)),
   ...all.filter(e=>!isRaw(e)&&!isMaker(e)).map(option),close]}
