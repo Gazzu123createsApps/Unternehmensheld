@@ -15,6 +15,7 @@ html,body{height:100%;overflow:hidden}
 body{font:16px/1.4 ui-rounded,"SF Pro Rounded",Nunito,system-ui,sans-serif;color:var(--ink);background:#8fd3f8}
 #map{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 header{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;gap:4px;background:var(--paper);border:3px solid var(--wood);border-radius:14px;padding:6px;text-align:center}
+header button{background:#ffd873;color:var(--ink);padding:0;min-height:0;font-weight:400}
 header b{display:block;font-size:17px;white-space:nowrap}
 header span{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--wood);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:8px}
@@ -58,7 +59,7 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
 <canvas id="map" aria-label="Deine Firmeninsel"></canvas>
 <header>
  <div><b id="hMoney"></b><span>Geld</span></div>
- <div><b id="hStock"></b><span>Waren</span></div>
+ <button type="button" id="openStock" aria-label="Alle Waren ansehen"><b id="hStock"></b><span>Waren ▾</span></button>
  <div><b id="hProd"></b><span id="lProd"></span></div>
  <div><b id="hWork"></b><span>Arbeiter</span></div>
 </header>
@@ -248,6 +249,8 @@ function show(){
  else{view.y+=lift;lift=0}
  redraw()}
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{tab=b.dataset.tab;selected=null;landSel=null;roadMode=false;show()};
+// Oben auf „Waren“ tippen zeigt, wie viel man wovon hat.
+$('openStock').onclick=()=>{if(!S)return;tab=tab==='stock'?'map':'stock';selected=null;landSel=null;roadMode=false;show()};
 $('done').onclick=()=>{roadMode=false;show()};
 $('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
