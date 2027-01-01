@@ -1,1 +1,421 @@
-{"day":"","events":{}}
+{
+ "day": "2027-01-01",
+ "events": {
+  "essen": [
+   {
+    "title": "Neujahrsbrunch",
+    "text": "Ein Verein möchte beim Neujahrsbrunch {prod} anbieten. Er braucht morgen früh eine große Menge.",
+    "choices": [
+     {
+      "label": "Liefern mit Extraschicht",
+      "money": 6,
+      "price": -5,
+      "result": "Gutes Geschäft! Manche Stammkunden fanden aber leere Regale."
+     },
+     {
+      "label": "Nur kleine Menge liefern",
+      "money": 2,
+      "price": 5,
+      "result": "Alle bekommen etwas, doch der große Gewinn bleibt aus."
+     },
+     {
+      "label": "Absagen und ausruhen",
+      "money": -2,
+      "price": 10,
+      "result": "Dein Team ist fit und arbeitet sauber. Die Einnahme fehlt."
+     }
+    ],
+    "id": "ki-essen-2027-01-01-0"
+   },
+   {
+    "title": "Krumme Zutaten",
+    "text": "Ein Bauernhof bietet dir Gemüse an, das krumm aussieht, aber gut schmeckt. Es ist viel billiger.",
+    "choices": [
+     {
+      "label": "Krumme Ware kaufen",
+      "money": 5,
+      "price": -10,
+      "result": "Du sparst Geld. Einige Kunden finden {prod} weniger schick."
+     },
+     {
+      "label": "Damit offen werben",
+      "money": -3,
+      "price": 15,
+      "result": "Die Werbung kostet etwas, doch viele finden die Idee toll."
+     },
+     {
+      "label": "Bei schöner Ware bleiben",
+      "money": -2,
+      "price": 5,
+      "result": "Alles sieht perfekt aus, der Einkauf bleibt aber teuer."
+     }
+    ],
+    "id": "ki-essen-2027-01-01-1"
+   }
+  ],
+  "getraenke": [
+   {
+    "title": "Warme Wintergetränke",
+    "text": "Draußen ist es eisig. Kunden fragen, ob {firma} auch etwas Warmes anbietet.",
+    "choices": [
+     {
+      "label": "Warme Sorte entwickeln",
+      "money": -6,
+      "price": 20,
+      "result": "Die neue Idee kommt gut an, die Entwicklung war teuer."
+     },
+     {
+      "label": "{prod} warm empfehlen",
+      "money": 2,
+      "price": -10,
+      "result": "Das kostet fast nichts, schmeckt aber nicht allen."
+     },
+     {
+      "label": "Auf den Sommer warten",
+      "money": 3,
+      "price": -15,
+      "result": "Du sparst Ausgaben, doch die Nachfrage sinkt."
+     }
+    ],
+    "id": "ki-getraenke-2027-01-01-0"
+   },
+   {
+    "title": "Pfandkisten",
+    "text": "Ein Laden schlägt vor, {prod} nur noch in Mehrwegflaschen mit Pfand zu liefern.",
+    "choices": [
+     {
+      "label": "Auf Mehrweg umstellen",
+      "money": -7,
+      "price": 20,
+      "result": "Weniger Müll und guter Ruf, aber neue Flaschen kosten viel."
+     },
+     {
+      "label": "Erst einen Test starten",
+      "money": -2,
+      "price": 5,
+      "result": "Du lernst dazu, doch manche finden den Schritt zu klein."
+     },
+     {
+      "label": "Alles so lassen",
+      "money": 4,
+      "price": -10,
+      "result": "Das spart Geld. Einige Kunden sind enttäuscht."
+     }
+    ],
+    "id": "ki-getraenke-2027-01-01-1"
+   }
+  ],
+  "kleidung": [
+   {
+    "title": "Umtausch nach den Ferien",
+    "text": "Nach den Feiertagen wollen viele Kunden {prod} in eine andere Größe tauschen.",
+    "choices": [
+     {
+      "label": "Alles kostenlos tauschen",
+      "money": -5,
+      "price": 15,
+      "result": "Die Kunden sind froh, der Aufwand war aber groß."
+     },
+     {
+      "label": "Nur mit Kassenzettel",
+      "money": 1,
+      "price": -5,
+      "result": "Das ist klar geregelt, doch ein paar ärgern sich."
+     },
+     {
+      "label": "Gutschein statt Geld",
+      "money": 3,
+      "price": -10,
+      "result": "Dein Geld bleibt bei dir. Manche fühlen sich festgelegt."
+     }
+    ],
+    "id": "ki-kleidung-2027-01-01-0"
+   },
+   {
+    "title": "Schuluniform-Auftrag",
+    "text": "Eine Schule möchte einheitliche Pullover mit eigenem Zeichen bei {firma} bestellen.",
+    "choices": [
+     {
+      "label": "Großauftrag annehmen",
+      "money": 8,
+      "price": -15,
+      "result": "Viel Umsatz, aber zu einem kleinen Stückpreis."
+     },
+     {
+      "label": "Höheren Preis verlangen",
+      "money": 4,
+      "price": -5,
+      "result": "Die Schule bestellt weniger, dafür lohnt sich jedes Stück."
+     },
+     {
+      "label": "Bei {prod} bleiben",
+      "money": -1,
+      "price": 10,
+      "result": "Du machst, was du gut kannst, und verpasst den Auftrag."
+     }
+    ],
+    "id": "ki-kleidung-2027-01-01-1"
+   }
+  ],
+  "moebel": [
+   {
+    "title": "Holz aus dem Sturm",
+    "text": "Nach einem Wintersturm gibt es günstiges Holz. Es muss aber erst lange trocknen.",
+    "choices": [
+     {
+      "label": "Viel Holz kaufen",
+      "money": -6,
+      "price": 15,
+      "result": "Später hast du gute Ware, doch jetzt ist die Kasse leerer."
+     },
+     {
+      "label": "Nur ein wenig kaufen",
+      "money": -2,
+      "price": 5,
+      "result": "Ein vorsichtiger Schritt mit kleinem Nutzen."
+     },
+     {
+      "label": "Feuchtes Holz sofort nutzen",
+      "money": 5,
+      "price": -20,
+      "result": "Schnell verdient, aber einige Stücke verziehen sich."
+     }
+    ],
+    "id": "ki-moebel-2027-01-01-0"
+   },
+   {
+    "title": "Möbel zum Selbstbauen",
+    "text": "Ein Mitarbeiter schlägt vor, {prod} auch als Bausatz zu verkaufen.",
+    "choices": [
+     {
+      "label": "Bausatz anbieten",
+      "money": 5,
+      "price": -10,
+      "result": "Du sparst Arbeitszeit, doch der Bausatz ist billiger."
+     },
+     {
+      "label": "Mit guter Anleitung",
+      "money": -4,
+      "price": 15,
+      "result": "Die Anleitung kostet Zeit, aber alle kommen gut zurecht."
+     },
+     {
+      "label": "Nur fertig verkaufen",
+      "money": -1,
+      "price": 5,
+      "result": "Die Qualität bleibt sicher, neue Kunden bleiben aus."
+     }
+    ],
+    "id": "ki-moebel-2027-01-01-1"
+   }
+  ],
+  "technik": [
+   {
+    "title": "Kalter Akku",
+    "text": "Bei Frost hält der Akku von {prod} nicht so lange. Die ersten Kunden fragen nach.",
+    "choices": [
+     {
+      "label": "Ehrlich erklären",
+      "money": -1,
+      "price": 5,
+      "result": "Die Kunden verstehen es, ein paar warten lieber ab."
+     },
+     {
+      "label": "Schutzhülle verschenken",
+      "money": -6,
+      "price": 20,
+      "result": "Die Geste begeistert, die Hüllen kosten aber einiges."
+     },
+     {
+      "label": "Nicht reagieren",
+      "money": 2,
+      "price": -20,
+      "result": "Du sparst Arbeit, doch im Dorf wird schlecht geredet."
+     }
+    ],
+    "id": "ki-technik-2027-01-01-0"
+   },
+   {
+    "title": "Technik-Sprechstunde",
+    "text": "Ältere Menschen aus der Nachbarschaft brauchen Hilfe mit {prod}.",
+    "choices": [
+     {
+      "label": "Jede Woche helfen",
+      "money": -4,
+      "price": 15,
+      "result": "Alle sind dankbar, dein Team verliert Arbeitszeit."
+     },
+     {
+      "label": "Kleine Gebühr verlangen",
+      "money": 3,
+      "price": -5,
+      "result": "Es bringt Geld ein, manche finden das kleinlich."
+     },
+     {
+      "label": "Nur ein Erklärblatt",
+      "money": -1,
+      "price": 5,
+      "result": "Günstig und nützlich, aber nicht für alle genug."
+     }
+    ],
+    "id": "ki-technik-2027-01-01-1"
+   }
+  ],
+  "fahrzeuge": [
+   {
+    "title": "Glatte Straßen",
+    "text": "Es ist glatt. Soll {firma} {prod} vor dem Verkauf wintertauglich machen?",
+    "choices": [
+     {
+      "label": "Alles winterfest machen",
+      "money": -6,
+      "price": 20,
+      "result": "Sicher unterwegs! Der Umbau war allerdings teuer."
+     },
+     {
+      "label": "Als Extra anbieten",
+      "money": 4,
+      "price": -5,
+      "result": "Du verdienst dazu, doch manche wollten es inklusive."
+     },
+     {
+      "label": "Auf Tauwetter warten",
+      "money": 2,
+      "price": -15,
+      "result": "Keine Kosten, aber weniger Leute kaufen jetzt."
+     }
+    ],
+    "id": "ki-fahrzeuge-2027-01-01-0"
+   },
+   {
+    "title": "Reparaturkurs",
+    "text": "Ein Jugendzentrum fragt, ob du zeigst, wie man kleine Schäden selbst repariert.",
+    "choices": [
+     {
+      "label": "Kurs kostenlos geben",
+      "money": -4,
+      "price": 15,
+      "result": "Dein Ruf wächst, der Nachmittag kostet Arbeitszeit."
+     },
+     {
+      "label": "Kurs gegen Beitrag",
+      "money": 3,
+      "price": -5,
+      "result": "Etwas Geld kommt rein, dafür kommen weniger Gäste."
+     },
+     {
+      "label": "Lieber selbst reparieren",
+      "money": 4,
+      "price": -10,
+      "result": "Die Werkstatt verdient, doch das Zentrum ist enttäuscht."
+     }
+    ],
+    "id": "ki-fahrzeuge-2027-01-01-1"
+   }
+  ],
+  "spielzeug": [
+   {
+    "title": "Fehlendes Teil",
+    "text": "In einigen Packungen von {prod} fehlt ein kleines Teil. Kinder sind traurig.",
+    "choices": [
+     {
+      "label": "Sofort Ersatz schicken",
+      "money": -4,
+      "price": 10,
+      "result": "Die Freude ist zurück, das Porto kostet Geld."
+     },
+     {
+      "label": "Alle Packungen prüfen",
+      "money": -7,
+      "price": 15,
+      "result": "Sehr gründlich! Die Auslieferung dauert nun länger."
+     },
+     {
+      "label": "Auf Beschwerden warten",
+      "money": 2,
+      "price": -15,
+      "result": "Zuerst sparst du, aber das Vertrauen leidet."
+     }
+    ],
+    "id": "ki-spielzeug-2027-01-01-0"
+   },
+   {
+    "title": "Spielenachmittag",
+    "text": "Die Bücherei lädt {firma} ein, {prod} zum Ausprobieren mitzubringen.",
+    "choices": [
+     {
+      "label": "Mit großem Stand",
+      "money": -5,
+      "price": 20,
+      "result": "Viele Kinder sind begeistert, der Stand war nicht billig."
+     },
+     {
+      "label": "Nur ein paar Muster",
+      "money": -1,
+      "price": 5,
+      "result": "Wenig Aufwand, aber du fällst kaum auf."
+     },
+     {
+      "label": "Dort direkt verkaufen",
+      "money": 5,
+      "price": -10,
+      "result": "Die Kasse klingelt, manche finden das aufdringlich."
+     }
+    ],
+    "id": "ki-spielzeug-2027-01-01-1"
+   }
+  ],
+  "sonstiges": [
+   {
+    "title": "Guter Vorsatz",
+    "text": "Zum neuen Jahr will dein Team einen Vorsatz für {firma} wählen.",
+    "choices": [
+     {
+      "label": "Weniger Abfall",
+      "money": -4,
+      "price": 10,
+      "result": "Das kommt gut an, die Umstellung kostet Geld."
+     },
+     {
+      "label": "Mehr Pausen",
+      "money": -3,
+      "price": 5,
+      "result": "Die Stimmung steigt, es wird etwas weniger geschafft."
+     },
+     {
+      "label": "Mehr verkaufen",
+      "money": 5,
+      "price": -10,
+      "result": "Der Umsatz steigt, das Team wirkt gestresst."
+     }
+    ],
+    "id": "ki-sonstiges-2027-01-01-0"
+   },
+   {
+    "title": "Geteiltes Lager",
+    "text": "Eine Nachbarfirma möchte einen Teil deines Lagerraums mieten.",
+    "choices": [
+     {
+      "label": "Raum vermieten",
+      "money": 6,
+      "price": -10,
+      "result": "Miete kommt rein, doch es wird eng für {prod}."
+     },
+     {
+      "label": "Tausch gegen Hilfe",
+      "money": 2,
+      "price": 5,
+      "result": "Ihr helft euch gegenseitig, Geld fließt aber kaum."
+     },
+     {
+      "label": "Platz selbst behalten",
+      "money": -2,
+      "price": 10,
+      "result": "Alles bleibt ordentlich, die Miete entgeht dir."
+     }
+    ],
+    "id": "ki-sonstiges-2027-01-01-1"
+   }
+  ]
+ }
+}
