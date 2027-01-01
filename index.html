@@ -18,6 +18,9 @@ header{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top)
 header button{background:#ffd873;color:var(--ink);padding:0;min-height:0;font-weight:400}
 #hKurs{grid-column:1/-1;border-top:2px solid #cbb894;padding-top:4px;font-size:14px;font-weight:700}
 #hKurs[hidden]{display:none}
+#deps{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;border-top:2px solid #cbb894;padding-top:6px}
+#deps button{flex:0 0 auto;min-height:36px;padding:6px 12px;font-size:14px;font-weight:700;background:#fff;border:2px solid #cbb894}
+#deps button[aria-pressed=true]{background:#ffd873;border-color:var(--wood)}
 #tut{grid-column:1/-1;display:flex;gap:8px;align-items:center;border-top:2px solid #cbb894;padding:6px 4px 2px;text-align:left;pointer-events:auto}
 #tut[hidden]{display:none}#tut p{margin:0;flex:1;font-size:14px;line-height:1.35}#tut button{color:#fff;font-size:13px;font-weight:700;padding:8px 10px;width:auto;margin:0}
 header b{display:block;font-size:17px;white-space:nowrap}
@@ -70,6 +73,7 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
  <div><b id="hProd"></b><span id="lProd"></span></div>
  <div><b id="hWork"></b><span>Arbeiter</span></div>
  <p id="hKurs" hidden></p>
+ <div id="deps"></div>
  <div id="tut" hidden><p></p><button type="button"></button></div>
 </header>
 <button id="sell">Alles verkaufen</button>
@@ -94,15 +98,15 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=10"></script>
-<script src="events.js?v=10"></script>
-<script src="map.js?v=10"></script>
-<script src="cloud.js?v=10"></script>
+<script src="game.js?v=11"></script>
+<script src="events.js?v=11"></script>
+<script src="map.js?v=11"></script>
+<script src="cloud.js?v=11"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
 const eur=n=>Math.floor(n).toLocaleString('de-DE')+' €';
-let S=null,tab='map',selected=null,landSel=null,roadMode=false;
+let S=null,cur=0,tab='map',selected=null,landSel=null,roadMode=false;
 const pieces=new Map(); // fertig gezeichnete Landstücke
 let moving=[],busy=false; // Gebäude mit beweglichen Teilen
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -118,13 +122,17 @@ const gn=id=>UH.goodName(S,id),num=n=>n.toLocaleString('de-DE',{maximumFractionD
 function el(tag,props,...kids){const e=document.createElement(tag);Object.assign(e,props);e.append(...kids);return e}
 const btn=(text,fn,cls='',disabled=false)=>el('button',{type:'button',className:cls,onclick:fn,disabled},text);
 
+// Die Abteilung, deren Karte man gerade sieht.
+function V(){if(S&&cur>(S.deps||[]).length)cur=0;return S?UH.site(S,cur):null}
+function go(i){cur=i;pieces.clear();selected=null;landSel=null;roadMode=false;tab='map';resize();show()}
+
 // --- Karte ---
 const cv=$('map'),g=cv.getContext('2d');
 let view={s:1,x:0,y:0},vw=0,vh=0;
 const START={seed:1,lands:[],roads:{},buildings:{}};
 const chunks=s=>['0,0','1,0','0,1','1,1',...s.lands.map(l=>l.c)];
 const middle=c=>{const[x,y]=UH.xy(c);return UHMap.corners(x*6+3,y*6+3)[0]};
-function bounds(){const s=S||START,m=[...chunks(s),...(S?UH.forSale(S):[])].map(middle),xs=m.map(p=>p[0]),ys=m.map(p=>p[1]);
+function bounds(){const s=V()||START,m=[...chunks(s),...(S?UH.forSale(s):[])].map(middle),xs=m.map(p=>p[0]),ys=m.map(p=>p[1]);
  return{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}}
 const minZoom=()=>{const b=bounds();return Math.max(.12,Math.min(vw/1000,vw/(b.x1-b.x0+500)))};
 function resize(){const d=devicePixelRatio||1;vw=innerWidth;vh=innerHeight;cv.width=vw*d;cv.height=vh*d;
@@ -134,8 +142,8 @@ function clampView(){view.s=Math.max(minZoom(),Math.min(2.6,view.s));const b=bou
  view.x=vw/2-cx*view.s;view.y=vh/2-cy*view.s}
 const outline=(pts,fill,stroke,width,dash=[])=>{g.beginPath();pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();
  g.fillStyle=fill;g.fill();g.setLineDash(dash);g.strokeStyle=stroke;g.lineWidth=width;g.stroke();g.setLineDash([])};
-function paint(fresh=true){const d=devicePixelRatio||1,dark=night(),s=S||START;
- if(fresh){const on=S?UH.active(S):new Set();busy=on.size>0;
+function paint(fresh=true){const d=devicePixelRatio||1,dark=night(),s=V()||START;
+ if(fresh){const on=S?UH.active(s):new Set();busy=on.size>0;
   moving=Object.entries(s.buildings).filter(([k,b])=>on.has(k)||b.type==='mill'||b.type==='workshop').map(([k,b])=>[k,b.type,on.has(k)]).sort((a,b)=>UH.xy(a[0])[0]+UH.xy(a[0])[1]-UH.xy(b[0])[0]-UH.xy(b[0])[1])}
  g.setTransform(d,0,0,d,0,0);
  const sky=g.createLinearGradient(0,0,0,vh);(dark?['#0e1440','#2b2d6e','#6a4a86']:['#8fd3f8','#cdeefd','#fff6e4']).forEach((c,i)=>sky.addColorStop(i/2,c));
@@ -153,7 +161,7 @@ function paint(fresh=true){const d=devicePixelRatio||1,dark=night(),s=S||START;
   g.drawImage(piece.img,piece.x,piece.y,piece.w,piece.h)}
  const t=calm?0:performance.now()/1000;
  for(const[k,type,on]of moving){const[x,y]=UH.xy(k);if(seen(UHMap.corners(x,y)[0]))UHMap.animate(g,k,type,on&&!calm,t,dark)}
- if(S)for(const c of UH.forSale(S)){const[cx,cy]=UH.xy(c),[x,y]=middle(c);
+ if(S)for(const c of UH.forSale(s)){const[cx,cy]=UH.xy(c),[x,y]=middle(c);
   outline(UHMap.corners(cx*6,cy*6,6),c===landSel?'#ffd87388':'#ffffff22','#ffffffaa',3,[12,10]);
   g.fillStyle='#24303d';g.font='bold 26px system-ui';g.textAlign='center';g.fillText('+ '+eur(C.landCost),x,y+8)}
  if(selected)outline(UHMap.corners(...UH.xy(selected)),'#ffd87366','#fff',3)}
@@ -169,10 +177,10 @@ cv.addEventListener('pointermove',e=>{const old=fingers.get(e.pointerId);if(!old
  else{moved+=Math.hypot(now[0]-old[0],now[1]-old[1]);if(moved>8){view.x+=now[0]-old[0];view.y+=now[1]-old[1];clampView();redraw()}}});
 cv.addEventListener('pointerup',e=>{if(!fingers.delete(e.pointerId)||fingers.size||moved>8)return;
  if(S)tap(UHMap.tileAt((e.clientX-view.x)/view.s,(e.clientY-view.y)/view.s))});
-function tap(key){const g=UH.ground(S,key);selected=null;landSel=null;
- if(roadMode){if(UH.buildRoad(S,key))save();else if(S.roads[key]){UH.removeRoad(S,key);save()}
+function tap(key){const v=V(),g=UH.ground(v,key);selected=null;landSel=null;
+ if(roadMode){if(UH.buildRoad(v,key))save();else if(v.roads[key]){UH.removeRoad(v,key);save()}
   else toast(S.money<C.roadCost?'Dafür reicht dein Geld nicht.':'Hier passt kein Weg hin.');show();return}
- if(!g){if(UH.forSale(S).includes(UH.chunkOf(key)))landSel=UH.chunkOf(key)}
+ if(!g){if(UH.forSale(v).includes(UH.chunkOf(key)))landSel=UH.chunkOf(key)}
  else if(g==='water'||g==='road')toast(g==='water'?'Das ist Wasser.':'Das ist die Straße. Wege kannst du hier anschließen.');
  else selected=key;
  tab='map';show();reveal()}
@@ -201,10 +209,43 @@ function tutorial(){const box=$('tut'),on=!!(S&&S.tut);box.hidden=!on;if(!on)ret
  b.onclick=()=>{S.tut=false;save();tutorial()}}
 function header(){tutorial();if(!S)return;
  $('hKurs').hidden=!user;if(user)$('hKurs').textContent=kurs?'Kursheld-Geld: '+eur(kurs.cash):'Kursheld-Geld: noch keins';$('hMoney').textContent=eur(S.money);
- $('hStock').textContent=num(Object.keys(S.inv).reduce((n,id)=>n+UH.amount(S,id),0));
- const own=UH.ownIds(S);$('hProd').textContent=num(own.reduce((n,id)=>n+UH.amount(S,id),0));$('lProd').textContent=own.length>1?'Eigene Produkte':S.prodName;
+ const v=V();$('hStock').textContent=num(Object.keys(v.inv).reduce((n,id)=>n+UH.amount(v,id),0));
+ const own=UH.ownIds(S);$('hProd').textContent=num(UH.sites(S).reduce((n,w)=>n+own.reduce((m,id)=>m+UH.amount(w,id),0),0));$('lProd').textContent=own.length>1?'Eigene Produkte':S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
- const sum=UH.sellTotal(S,Date.now());$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.canSell(S)?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
+ const sum=UH.sellTotalEverywhere(S,Date.now());depBar();$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.sites(S).some(w=>UH.canSell(w))?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
+// Leiste zum Umschalten zwischen den Abteilungen; nur neu bauen, wenn sich etwas ändert.
+let barKey='';
+function depBar(){const names=[0,...(S.deps||[]).map((d,i)=>i+1)].map(i=>UH.depName(S,i)),key=JSON.stringify([names,cur,tab==='deps']);if(key===barKey)return;barKey=key;
+ const more=btn('＋ Abteilungen & LKWs',()=>{tab=tab==='deps'?'map':'deps';selected=null;landSel=null;roadMode=false;show()});more.setAttribute('aria-pressed',tab==='deps');
+ $('deps').replaceChildren(...names.map((n,i)=>{const x=btn(n,()=>go(i));x.setAttribute('aria-pressed',i===cur&&tab!=='deps');return x}),more)}
+// Die Eingabefelder werden einmal gebaut, damit beim Neuzeichnen nichts Getipptes verloren geht.
+const option=(value,text)=>el('option',{value},text);
+const newDep=(()=>{const type=el('select',{},...Object.entries(UH.DEPS).map(([id,d])=>option(id,d.title))),name=el('input',{maxLength:20,placeholder:'Name, z. B. Holzland'});
+ return el('form',{className:'account',onsubmit:e=>{e.preventDefault();if(!name.value.trim()){toast('Gib der Abteilung einen Namen.');return}
+  const i=UH.addDep(S,type.value,name.value);if(!i){toast(S.money<C.depCost?'Dafür reicht dein Geld nicht.':'Mehr Abteilungen gehen nicht.');return}
+  name.value='';save();go(i);toast('Neue Abteilung! Baue zuerst ein Lager.')}},
+  el('label',{},'Art',type),el('label',{},'Name',name),el('button',{},`Abteilung kaufen (${eur(C.depCost)})`))})();
+const rename=(()=>{const name=el('input',{maxLength:20,placeholder:'Neuer Name'}),title=el('span');
+ const form=el('form',{className:'account',onsubmit:e=>{e.preventDefault();if(!UH.renameDep(S,cur,name.value)){toast('Gib einen Namen ein.');return}name.value='';act()}},el('label',{},title,name),el('button',{},'Umbenennen'));
+ form.heading=title;return form})();
+const truckForm=(()=>{const from=el('select'),to=el('select'),ware=el('select');
+ const form=el('form',{className:'account',onsubmit:e=>{e.preventDefault();if(!UH.addTruck(S,+from.value,+to.value,ware.value)){
+   toast(from.value===to.value?'Start und Ziel müssen verschieden sein.':S.money<C.truckCost?'Dafür reicht dein Geld nicht.':'Mehr LKWs gehen nicht.');return}toast('LKW gekauft');act()}},
+  el('label',{},'Von',from),el('label',{},'Nach',to),el('label',{},'Ware',ware),el('button',{},`LKW kaufen (${eur(C.truckCost)})`));
+ form.fill=()=>{const keep=[from.value,to.value,ware.value],places=()=>[0,...S.deps.map((d,i)=>i+1)].map(i=>option(i,UH.depName(S,i)));
+  from.replaceChildren(...places());to.replaceChildren(...places());ware.replaceChildren(...[...Object.keys(C.goods),...UH.ownIds(S)].map(id=>option(id,gn(id))));
+  from.value=keep[0]||0;to.value=keep[1]||1;ware.value=keep[2]||'holz'};return form})();
+function depSheet(){const trucks=S.trucks||[],deps=S.deps||[],state={'faehrt':'fährt','wartet':'wartet auf Waren oder Platz','kein-lager':'braucht in beiden Abteilungen ein Lager'};
+ rename.heading.textContent=`„${UH.depName(S,cur)}“ umbenennen`;if(deps.length)truckForm.fill();
+ return[el('h2',{},'Abteilungen'),el('p',{},'Jede Abteilung hat ihre eigene Karte und ihr eigenes Lager. Geld und Arbeiter gehören allen zusammen.'),
+  el('p',{},Object.values(UH.DEPS).map(d=>d.title).join(', ')+': Dort kannst du nur passende Gebäude bauen.'),
+  deps.length<C.maxDeps?newDep:el('p',{},`Mehr als ${C.maxDeps} neue Abteilungen gehen nicht.`),rename,
+  el('h2',{},'LKWs'),
+  ...(deps.length?[el('p',{},`Ein LKW bringt immer wieder bis zu ${C.truckLoad} Waren von einem Lager ins andere. Eine Fahrt dauert ${C.truckTime*C.step/1000} Sekunden.`),
+   ...trucks.map((t,i)=>el('div',{className:'good'},el('div',{},el('b',{},`${gn(t.ware)}: ${UH.depName(S,t.from)} nach ${UH.depName(S,t.to)}`),el('small',{},state[UH.truckState(S,t)])),
+    btn(`Verkaufen (+${eur(C.truckCost/2)})`,()=>{UH.removeTruck(S,i);act()},'danger'))),truckForm]
+  :[el('p',{},'LKWs brauchst du, sobald du eine zweite Abteilung hast.')]),
+  btn('Schließen',()=>{tab='map';show()},'alt')]}
 function act(){save();show()}
 function workerRow(){const want=Math.min(UH.needed(S),UH.beds(S));
  return el('div',{},el('div',{className:'row'},btn('−',()=>{UH.hire(S,-1);act()},'alt',!S.workers),
@@ -218,16 +259,16 @@ function flow(b){const need=UH.inputs(S,b.makes),out=b.level*(need.length?5:10);
 // Einmal gebaut, damit beim Neuzeichnen nichts Getipptes verloren geht.
 const invent=(()=>{const name=el('input',{maxLength:20,placeholder:'Name, z. B. Zauberkiste'});
  return el('form',{className:'account',onsubmit:e=>{e.preventDefault();const id=UH.addProduct(S,name.value);
-  if(!id){toast('Gib einen neuen Namen ein.');return}UH.setMakes(S,selected,id);name.value='';toast('Neues Produkt erfunden');act()}},
+  if(!id){toast('Gib einen neuen Namen ein.');return}UH.setMakes(V(),selected,id);name.value='';toast('Neues Produkt erfunden');act()}},
   el('label',{},'Neues Produkt erfinden',name),el('button',{},'Erfinden'))})();
 // Welche Liste im Baumenü gerade aufgeklappt ist.
 let openGroup=null;
-function buildSheet(close){const forestTile=UH.ground(S,selected)==='forest';
- const option=([id,d])=>{const here=UH.fits(S,id,selected),x=btn('',()=>{if(UH.build(S,selected,id)){toast(d.name+' gebaut');act()}},'build',!here||S.money<d.cost);
+function buildSheet(close){const v=V(),forestTile=UH.ground(v,selected)==='forest';
+ const option=([id,d])=>{const here=UH.fits(v,id,selected),x=btn('',()=>{if(UH.build(v,selected,id)){toast(d.name+' gebaut');act()}},'build',!here||S.money<d.cost);
   const hint=here?'':d.where==='shore'?'Nur auf Feldern direkt am Wasser. ':'Nur auf Waldfeldern. ';
   x.replaceChildren(el('span',{},d.name,el('small',{},hint+(d.text||d.makes.map(gn).join(', '))+(d.workers?` (${d.workers} Arbeiter)`:''))),el('span',{},eur(d.cost)));return x};
  // Wald- und Wasser-Gebäude stehen immer in der Liste, damit man sie findet.
- const all=Object.entries(C.buildings).filter(([id,d])=>UH.fits(S,id,selected)||!forestTile&&d.where!=='grass');
+ const all=Object.entries(C.buildings).filter(([id,d])=>UH.allowed(v,id)&&(UH.fits(v,id,selected)||!forestTile&&d.where!=='grass'));
  // Grundstoff-Gebäude brauchen keine Zutaten.
  const isRaw=([,d])=>d.makes&&d.makes[0]!=='own'&&!C.goods[d.makes[0]].in;
  const isMaker=([,d])=>d.makes&&d.makes[0]!=='own'&&!!C.goods[d.makes[0]].in;
@@ -236,40 +277,40 @@ function buildSheet(close){const forestTile=UH.ground(S,selected)==='forest';
   x.ontoggle=()=>{if(x.open){openGroup=id;for(const o of $('sheet').querySelectorAll('details'))if(o!==x)o.open=false}else if(openGroup===id)openGroup=null};return x};
  return[el('h2',{},forestTile?'Waldfeld':'Was willst du bauen?'),group('raw','Grundstoffe',all.filter(isRaw)),group('make','Verarbeitung',all.filter(isMaker)),
   ...all.filter(e=>!isRaw(e)&&!isMaker(e)).map(option),
-  btn(`Weg bauen (${eur(C.roadCost)} pro Feld)`,()=>{roadMode=true;UH.buildRoad(S,selected);selected=null;act()},'alt',S.money<C.roadCost),close]}
-function landSheet(){return[el('h2',{},'Neues Land'),el('p',{},`6 × 6 Felder für ${eur(C.landCost)}. Manchmal gibt es dort ein Dorf.`),
- btn(`Land kaufen (${eur(C.landCost)})`,()=>{if(UH.buyLand(S,landSel)){const v=S.lands[S.lands.length-1].village;toast(v?'Gekauft. Hier gibt es ein Dorf!':'Neues Land gekauft');landSel=null;act()}},'',S.money<C.landCost),
+  btn(`Weg bauen (${eur(C.roadCost)} pro Feld)`,()=>{roadMode=true;UH.buildRoad(V(),selected);selected=null;act()},'alt',S.money<C.roadCost),close]}
+function landSheet(){const v=V();return[el('h2',{},'Neues Land'),el('p',{},`6 × 6 Felder für ${eur(C.landCost)}. Manchmal gibt es dort ein Dorf.`),
+ btn(`Land kaufen (${eur(C.landCost)})`,()=>{if(UH.buyLand(v,landSel)){toast(v.lands[v.lands.length-1].village?'Gekauft. Hier gibt es ein Dorf!':'Neues Land gekauft');landSel=null;act()}},'',S.money<C.landCost),
  btn('Schließen',()=>{landSel=null;show()},'alt')]}
-function villageSheet(close){const c=UH.chunkOf(selected),on=UH.connected(S).includes(c);
+function villageSheet(close){const c=UH.chunkOf(selected),on=UH.connected(V()).includes(c);
  return[el('h2',{},on?'Dorf (verbunden)':'Dorf (noch nicht verbunden)'),
   el('p',{},on?`Das Dorf kauft bis zu ${C.villageBuys*10} Waren pro Minute, die teuersten zuerst.`:'Baue ein Lager und lege Wege vom Lager bis an das Dorf. Dann kauft es automatisch ein.'),
   el('p',{},'Es kauft: '+UH.consumer.map(gn).join(', ')+'. Waren, die deine Fabriken als Zutat brauchen, bleiben im Lager.'),
   el('p',{},`Alle Dörfer zusammen haben dir ${eur(S.sold)} gezahlt.`),close]}
-function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
- if(UH.ground(S,selected)==='village')return villageSheet(close);
- if(S.roads[selected])return[el('h2',{},'Weg'),btn(`Entfernen (+${eur(C.roadCost/2)})`,()=>{UH.removeRoad(S,selected);selected=null;act()},'danger'),close];
+function tileSheet(){const v=V(),b=v.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
+ if(UH.ground(v,selected)==='village')return villageSheet(close);
+ if(v.roads[selected])return[el('h2',{},'Weg'),btn(`Entfernen (+${eur(C.roadCost/2)})`,()=>{UH.removeRoad(v,selected);selected=null;act()},'danger'),close];
  if(!b)return buildSheet(close);
  const d=C.buildings[b.type],up=UH.upgradeCost(b),parts=[el('h2',{},`${d.name} ${'★'.repeat(b.level)}`)];
  if(d.makes&&b.type!=='own')parts.push(el('p',{},'Was soll hier entstehen?'),el('div',{className:'pick'},...d.makes.map(m=>{
-  const x=btn(gn(m),()=>{UH.setMakes(S,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
+  const x=btn(gn(m),()=>{UH.setMakes(v,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
  if(b.type==='own'){const own=UH.ownIds(S),now=b.makes;
-  parts.push(el('p',{},'Welches Produkt soll hier entstehen?'),el('div',{className:'pick'},...own.map(id=>{const x=btn(gn(id),()=>{UH.setMakes(S,selected,id);act()});x.setAttribute('aria-pressed',now===id);return x})),
+  parts.push(el('p',{},'Welches Produkt soll hier entstehen?'),el('div',{className:'pick'},...own.map(id=>{const x=btn(gn(id),()=>{UH.setMakes(v,selected,id);act()});x.setAttribute('aria-pressed',now===id);return x})),
    ...[0,1].map(i=>{const sel=el('select',{disabled:!!(S.locked||{})[now],onchange:e=>{if(!UH.setRecipe(S,i,e.target.value,now))toast('Nimm zwei verschiedene Waren.');act()}},
      ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:UH.product(S,now).recipe[i]===id},`${g.name} (${g.price} €)`)));
     return el('label',{},`Zutat ${i+1} für ${gn(now)}`,sel)}),el('p',{},(S.locked||{})[now]?'Diese Zutaten hat die KI festgelegt.':'Teure Zutaten machen dein Produkt wertvoller. Bist du angemeldet, legt die KI sie später fest.'),
    own.length<C.maxProducts?invent:el('p',{},`Mehr als ${C.maxProducts} eigene Produkte gehen nicht.`))}
- if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
+ if(d.makes||b.type==='shop'){const ok=UH.linked(v,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
  parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr, höchstens +${C.shopMax} %.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
  if(d.workers)parts.push(el('p',{},`Braucht ${d.workers*b.level} Arbeiter`));
- parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(S,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
-  btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(S,selected);selected=null;act()},'danger'),close);
+ parts.push(btn(up?`Auf Stufe ${b.level+1} verbessern (${eur(up)})`:'Höchste Stufe',()=>{if(UH.upgrade(v,selected)){toast('Verbessert');act()}},'',!up||S.money<up),
+  btn(`Abreißen (+${eur(UH.invested(b)/2)})`,()=>{UH.demolish(v,selected);selected=null;act()},'danger'),close);
  return parts}
-function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C.goods),...UH.ownIds(S)].filter(id=>UH.amount(S,id));
- const open=UH.canSell(S);
- return[el('h2',{},'Dein Lager'),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(S))} Stück hinein.`),
-  ...(ids.length?ids.map(id=>{const n=UH.amount(S,id);return el('div',{className:'good'},
-    el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.shopPrice(S,id,now)} € pro Stück${need.has(id)?', wird als Zutat gebraucht':''}`)),
-    btn(eur(n*UH.shopPrice(S,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(S,id,Date.now())));act()},'',!open))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
+function stockSheet(){const v=V(),now=Date.now(),need=UH.used(v),ids=[...Object.keys(C.goods),...UH.ownIds(S)].filter(id=>UH.amount(v,id));
+ const open=UH.canSell(v);
+ return[el('h2',{},`Lager: ${UH.depName(S,cur)}`),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(v))} Stück hinein.`),
+  ...(ids.length?ids.map(id=>{const n=UH.amount(v,id);return el('div',{className:'good'},
+    el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.shopPrice(v,id,now)} € pro Stück${need.has(id)?', wird hier gebraucht oder abgeholt':''}`)),
+    btn(eur(n*UH.shopPrice(v,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(v,id,Date.now())));act()},'',!open))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
 function eventSheet(){const e=UH.eventOf(S,UH_EVENTS,S.queue[0]);
  if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
  return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
@@ -348,7 +389,7 @@ function show(){
  for(const b of document.querySelectorAll('nav button')){b.setAttribute('aria-pressed',b.dataset.tab===tab);
   if(b.dataset.tab==='events')b.textContent='Ereignisse'+(S&&S.queue.length?` (${S.queue.length})`:'')}
  const sheet=$('sheet');let parts=null;
- if(S&&landSel&&tab==='map')parts=landSheet();else if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&tab==='rank')parts=rankSheet();else if(S&&selected)parts=tileSheet();
+ if(S&&landSel&&tab==='map')parts=landSheet();else if(S&&tab==='events')parts=eventSheet();else if(S&&tab==='stock')parts=stockSheet();else if(S&&tab==='firm')parts=firmSheet();else if(S&&tab==='rank')parts=rankSheet();else if(S&&tab==='deps')parts=depSheet();else if(S&&selected)parts=tileSheet();
  sheet.hidden=!parts;$('sell').hidden=!!parts||roadMode;$('done').hidden=!!parts||!roadMode;
  if(parts){const top=sheet.scrollTop;sheet.replaceChildren(...parts);sheet.scrollTop=top}
  else{view.y+=lift;lift=0}
@@ -357,12 +398,12 @@ for(const b of document.querySelectorAll('nav button'))b.onclick=async()=>{tab=b
 // Oben auf „Waren“ tippen zeigt, wie viel man wovon hat.
 $('openStock').onclick=()=>{if(!S)return;tab=tab==='stock'?'map':'stock';selected=null;landSel=null;roadMode=false;show()};
 $('done').onclick=()=>{roadMode=false;show()};
-$('sell').onclick=()=>{const sum=UH.sellAll(S,Date.now());toast('Verkauft für '+eur(sum));act()};
+$('sell').onclick=()=>{const sum=UH.sellEverywhere(S,Date.now());toast('Verkauft für '+eur(sum));act()};
 $('found').onsubmit=e=>{e.preventDefault();const f=Object.fromEntries(new FormData(e.target));
  for(const k in f)f[k]=f[k].trim();if(Object.values(f).some(v=>!v)){toast('Bitte alle Felder ausfüllen.');return}
- S=UH.newGame(f,Date.now());if(user){S.owner=user.uid;S.synced=0}e.target.reset();act()};
+ cur=0;pieces.clear();S=UH.newGame(f,Date.now());if(user){S.owner=user.uid;S.synced=0}e.target.reset();act()};
 function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S,Date.now());
- if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
+ if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||(tab==='stock'||tab==='deps')&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){push();return}
  if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}loadKursheld();loadAi();tick()});

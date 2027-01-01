@@ -1,0 +1,21 @@
+const test=require('node:test'),assert=require('node:assert'),G=require('../game.js');
+const T=1e12,M=G.CFG.step;
+const rich=()=>{const s=G.newGame({name:'A',idea:'x',product:'Korb'},T);s.money=1e6;return s};
+
+test('Abteilung: eigene Karte, nur passende Gebäude, Name frei',()=>{const s=rich();assert.equal(G.addDep(s,'quatsch','x'),0);assert.equal(G.addDep(s,'roh','  '),0);
+  assert.equal(G.addDep(s,'roh',' Holzland '),1);assert.equal(s.money,1e6-20000);const v=G.site(s,1);
+  assert.equal(G.depName(s,1),'Holzland');assert.ok(G.build(v,'3,3','farm'));assert.ok(!G.build(v,'4,3','bakery'));assert.ok(!G.build(v,'4,3','shop'));assert.ok(G.build(v,'4,3','store'));
+  assert.deepEqual(s.buildings,{});assert.equal(s.money,1e6-20000-6000-5000);assert.ok(G.build(s,'3,3','bakery'));
+  assert.ok(G.renameDep(s,0,'Zentrale'));assert.ok(G.renameDep(s,1,'Wald'));assert.equal(G.depName(s,0),'Zentrale');assert.equal(G.depName(s,1),'Wald')});
+test('Produktion, LKW und Verkauf über Abteilungen',()=>{const s=rich();G.addDep(s,'roh','R');G.addDep(s,'verkauf','V');const r=G.site(s,1),w=G.site(s,2);
+  G.build(r,'3,3','farm');G.build(r,'4,3','store');G.build(w,'3,3','store');G.build(w,'4,3','shop');G.build(w,'2,9','house');G.hire(s,2);
+  assert.ok(!G.addTruck(s,1,1,'getreide'));assert.ok(G.addTruck(s,1,2,'getreide'));
+  G.advance(s,T+M*30);assert.ok(w.inv.getreide>=20,String(w.inv.getreide));assert.ok((r.inv.getreide||0)<6);assert.equal(s.inv.getreide,undefined);
+  assert.ok(G.used(r).has('getreide'));assert.equal(G.sellTotal(r,T),0);assert.ok(G.sellTotalEverywhere(s,T)>0);assert.ok(G.sellEverywhere(s,T)>0);assert.equal(G.amount(w,'getreide'),0);
+  const l=G.load(JSON.stringify(s),T+M*30);assert.ok(l);assert.equal(l.deps.length,2);assert.equal(l.trucks.length,1);
+  const money=s.money;assert.ok(G.removeTruck(s,0));assert.equal(s.money,money+1500);assert.equal(s.trucks.length,0)});
+test('LKW ohne Lager fährt nicht; Wert zählt alles mit; kaputte Daten abgelehnt',()=>{const s=rich(),before=G.value(s);G.addDep(s,'roh','R');G.addTruck(s,0,1,'holz');
+  assert.equal(G.value(s),before);s.inv.holz=100;G.advance(s,T+M*10);assert.equal(s.inv.holz,100);assert.equal(G.truckState(s,s.trucks[0]),'kein-lager');
+  const bad=JSON.parse(JSON.stringify(s));bad.deps[0].buildings['3,3']={type:'shop',level:1,makes:null};assert.equal(G.load(JSON.stringify(bad),T),null);
+  bad.deps[0].buildings={};bad.trucks[0].to=7;assert.equal(G.load(JSON.stringify(bad),T),null)});
+test('Alter Spielstand ohne Abteilungen lädt weiter',()=>{const s=rich();G.build(s,'3,3','store');const l=G.load(JSON.stringify(s),T);assert.ok(l);assert.deepEqual(l.deps,[]);assert.equal(l.buildings['3,3'].type,'store')});

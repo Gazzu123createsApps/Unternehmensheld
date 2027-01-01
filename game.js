@@ -6,7 +6,7 @@
 const BRANCHES={essen:'Essen',getraenke:'Getränke',kleidung:'Kleidung',moebel:'Möbel und Holz',technik:'Technik',fahrzeuge:'Fahrzeuge',spielzeug:'Spielzeug',sonstiges:'Sonstiges'};
 const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,maxProducts:5,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
-  chunk:6,landCost:10000,shopCost:4000,roadCost:200,villageBuys:5};
+  chunk:6,landCost:10000,depCost:20000,maxDeps:6,truckCost:3000,truckLoad:50,truckTime:5,maxTrucks:20,shopCost:4000,roadCost:200,villageBuys:5};
 // Diese Waren kaufen Dörfer.
 const consumer=['brot','kuchen','kekse','spielzeug','moebel','kleidung','schuhe','tasche','kaese','joghurt','konserven','chips','saft','cappuccino','schokolade','marmelade','pralinen','lebkuchen','own'];
 
@@ -66,6 +66,41 @@ const buildings={
  house:B('Wohnhaus',6000,0,'grass',null,'Platz für Arbeiter')};
 CFG.buildings=buildings;CFG.goods=goods;
 
+// Abteilungen: Jede hat eine eigene Karte mit eigenem Lager. Der Typ bestimmt, was man dort bauen darf.
+// Der Hauptsitz ist der Spielstand selbst (dort ist alles erlaubt). Lager und Wohnhaus gehen überall.
+const DEPS={roh:{title:'Grundstoffe',allowed:['sawmill','farm','ranch','quarry','mine','fisher']},
+ verarbeitung:{title:'Verarbeitung',allowed:['joinery','mill','bakery','dairy','weaving','furnace','workshop','sweets','drinks','refinery','goldsmith','own']},
+ verkauf:{title:'Verkauf',allowed:['shop']}};
+const allowed=(s,type)=>!s.type||type==='store'||type==='house'||DEPS[s.type].allowed.includes(type);
+const OWN_FIELDS=['buildings','lands','roads','seed','inv','type'];
+const rootOf=s=>s.root||s;
+// Sicht auf eine Abteilung: Karte und Lager gehören ihr, alles andere (Geld, Arbeiter, Produkte) der Firma.
+function site(s,i){s=rootOf(s);const d=i&&(s.deps||[])[i-1];if(!d)return s;
+  return new Proxy(s,{get:(t,k)=>k==='root'?t:k==='dep'?i:OWN_FIELDS.includes(k)?d[k]:t[k],set:(t,k,v)=>{(OWN_FIELDS.includes(k)?d:t)[k]=v;return true}})}
+const sites=s=>{s=rootOf(s);return[s,...(s.deps||[]).map((d,i)=>site(s,i+1))]};
+const depName=(s,i)=>{s=rootOf(s);return i?s.deps[i-1].name:s.hqName||'Hauptsitz'};
+const cleanName=v=>String(v).trim().slice(0,20);
+function addDep(s,type,name){name=cleanName(name);s=rootOf(s);s.deps=s.deps||[];
+  if(!DEPS[type]||!name||s.deps.length>=CFG.maxDeps||s.money<CFG.depCost)return 0;s.money-=CFG.depCost;
+  s.deps.push({type,name,buildings:{},lands:[],roads:{},seed:Math.floor(Math.random()*1e9),inv:{}});return s.deps.length}
+function renameDep(s,i,name){name=cleanName(name);s=rootOf(s);if(!name)return false;
+  if(!i)s.hqName=name;else if((s.deps||[])[i-1])s.deps[i-1].name=name;else return false;return true}
+// LKWs fahren ihre Strecke immer wieder: 50 Waren alle 5 Spielminuten, von einem Lager ins andere.
+const knownWare=(s,id)=>!!goods[id]||ownIds(s).includes(id);
+const validRoute=(s,from,to,ware)=>from!==to&&[from,to].every(i=>Number.isInteger(i)&&i>=0&&i<=(s.deps||[]).length)&&knownWare(s,ware);
+function addTruck(s,from,to,ware){s=rootOf(s);s.trucks=s.trucks||[];
+  if(!validRoute(s,from,to,ware)||s.trucks.length>=CFG.maxTrucks||s.money<CFG.truckCost)return false;s.money-=CFG.truckCost;s.trucks.push({from,to,ware,t:0,load:0});return true}
+function removeTruck(s,n){s=rootOf(s);const t=(s.trucks||[])[n];if(!t)return false;const from=site(s,t.from);
+  if(t.load)from.inv[t.ware]=Math.min(cap(from),(from.inv[t.ware]||0)+t.load);s.trucks.splice(n,1);s.money+=CFG.truckCost/2;return true}
+const hasStore=s=>Object.values(s.buildings).some(b=>b.type==='store');
+// 'kein-lager', 'wartet' (nichts zu laden oder Ziel voll) oder 'faehrt'
+function truckState(s,t){if(t.load)return'faehrt';const from=site(s,t.from),to=site(s,t.to);
+  if(!hasStore(from)||!hasStore(to))return'kein-lager';return'wartet'}
+function driveTrucks(s,views){for(const t of s.trucks||[]){const from=views[t.from],to=views[t.to];
+  if(t.load&&++t.t>=CFG.truckTime){const q=Math.min(t.load,Math.max(0,cap(to)-(to.inv[t.ware]||0)));to.inv[t.ware]=(to.inv[t.ware]||0)+q;t.load-=q;t.t=t.load?CFG.truckTime:0}
+  if(!t.load&&hasStore(from)&&hasStore(to)){const q=Math.floor(Math.min(CFG.truckLoad,(from.inv[t.ware]||0)+1e-9,cap(to)-(to.inv[t.ware]||0)));
+    if(q>0){from.inv[t.ware]-=q;t.load=q;t.t=0}}}}
+
 // Die Startinsel hat feste Teile. Neues Land (6 x 6 Felder) wird aus einer Zufallszahl erzeugt.
 const forest=new Set('0,0 1,0 2,0 0,1 1,1 0,2 3,0 6,0 0,8 0,9 0,10 0,11 1,11 2,11 1,9 11,11 11,10 10,11 11,8 9,11 4,0 11,6 6,2 4,10'.split(' '));
 const startWater=(x,y)=>(x>=9&&y<=3&&x-y>=7)||(x>=10&&y<=4)||(x===8&&y===0);
@@ -94,13 +129,13 @@ function ground(s,key){const c=chunkOf(key);if(!owned(s,c))return null;const[x,y
 function wet(s,key){const c=chunkOf(key);if(!owned(s,c))return false;if(isStart(c))return startWater(...xy(key));return features(s.seed,c,land(s,c).village).water.has(key)}
 const buildableGround=g=>g==='grass'||g==='forest'||g==='shore';
 const isRoad=(s,key)=>!!s.roads[key]||ground(s,key)==='road';
-function fits(s,type,key){const g=ground(s,key),w=buildings[type]&&buildings[type].where;return!s.roads[key]&&buildableGround(g)&&(w===g||(w==='grass'&&g==='shore'))}
+function fits(s,type,key){const g=ground(s,key),w=buildings[type]&&buildings[type].where;return!!w&&allowed(s,type)&&!s.roads[key]&&buildableGround(g)&&(w===g||(w==='grass'&&g==='shore'))}
 
 // Land kaufen: nur Stücke, die an dein Land grenzen.
 const forSale=s=>{const have=['0,0','1,0','0,1','1,1',...s.lands.map(l=>l.c)],out=new Set();for(const c of have)for(const n of around(c))if(!owned(s,n))out.add(n);return[...out]};
 function buyLand(s,c){if(!forSale(s).includes(c)||s.money<CFG.landCost)return false;s.money-=CFG.landCost;
   // Auf dem ersten neuen Land ist immer ein Dorf, danach manchmal.
-  const village=!s.lands.length||Math.random()<0.35;s.lands.push({c,village});return true}
+  const village=s.type==='verkauf'||!s.lands.length||Math.random()<0.35;s.lands.push({c,village});return true}
 function buildRoad(s,key){if(s.roads[key]||s.buildings[key]||!buildableGround(ground(s,key))||s.money<CFG.roadCost)return false;s.money-=CFG.roadCost;s.roads[key]=1;return true}
 function removeRoad(s,key){if(!s.roads[key])return false;delete s.roads[key];s.money+=CFG.roadCost/2;return true}
 // Alles, was vom Lager aus erreichbar ist: die Lager selbst und die Wege daran.
@@ -119,9 +154,9 @@ function connected(s){const villages=s.lands.filter(l=>l.village);if(!villages.l
 
 const list=s=>Object.values(s.buildings);
 const sumLevels=(s,t)=>list(s).reduce((n,b)=>n+(b.type===t?b.level:0),0);
-const beds=s=>sumLevels(s,'house')*CFG.beds;
+const beds=s=>sites(s).reduce((n,v)=>n+sumLevels(v,'house'),0)*CFG.beds;
 const cap=s=>CFG.capBase+sumLevels(s,'store')*CFG.capStore;
-const needed=(s,plan=working(s))=>plan.reduce((n,b)=>n+buildings[b.type].workers*b.level,0);
+const needed=(s,plan=sites(s).flatMap(v=>working(v)))=>plan.reduce((n,b)=>n+buildings[b.type].workers*b.level,0);
 const invested=b=>buildings[b.type].cost*(1+[0,0,1,3][b.level]);
 const upgradeCost=b=>b.level<CFG.maxLevel?buildings[b.type].cost*b.level:null;
 
@@ -134,9 +169,11 @@ const goodName=(s,id)=>isOwn(id)?product(s,id).name:goods[id].name;
 const basePrice=(s,id)=>{if(!isOwn(id))return goods[id].price;const[a,b]=product(s,id).recipe;return Math.round((goods[a].price+goods[b].price)*CFG.ownValue)};
 const price=(s,id,now)=>Math.round(basePrice(s,id)*(s.boost&&now<s.boost.until?1+s.boost.pct/100:1));
 const amount=(s,id)=>Math.floor((s.inv[id]||0)+1e-9);
-const value=s=>s.money+s.lands.length*CFG.landCost+Object.keys(s.roads).length*CFG.roadCost+list(s).reduce((n,b)=>n+invested(b),0)+Object.keys(s.inv).reduce((n,id)=>n+amount(s,id)*basePrice(s,id),0);
+const siteValue=s=>s.lands.length*CFG.landCost+Object.keys(s.roads).length*CFG.roadCost+list(s).reduce((n,b)=>n+invested(b),0)+Object.keys(s.inv).reduce((n,id)=>n+amount(s,id)*basePrice(s,id),0);
+const value=s=>{const r=rootOf(s);return r.money+(r.deps||[]).length*CFG.depCost+sites(r).reduce((n,v)=>n+siteValue(v),0)+
+  (r.trucks||[]).reduce((n,t)=>n+CFG.truckCost+(t.load||0)*basePrice(r,t.ware),0)};
 const inputs=(s,makes)=>isOwn(makes)?product(s,makes).recipe:goods[makes].in||[];
-const used=s=>new Set(list(s).flatMap(b=>b.makes?inputs(s,b.makes):[]));
+const used=s=>new Set([...list(s).flatMap(b=>b.makes?inputs(s,b.makes):[]),...(rootOf(s).trucks||[]).filter(t=>t.from===(s.dep||0)).map(t=>t.ware)]);
 
 function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require('./events.js'):[]);
   // Neue KI-Ereignisse kommen zuerst dran.
@@ -156,7 +193,7 @@ function build(s,key,type){const b=buildings[type];
 function upgrade(s,key){const b=s.buildings[key],c=b&&upgradeCost(b);if(!c||s.money<c)return false;s.money-=c;b.level++;return true}
 function setMakes(s,key,makes){const b=s.buildings[key];if(!b||!canMake(s,b.type,makes))return false;b.makes=makes;return true}
 function setRecipe(s,i,id,own='own'){const p=product(s,own);if(!p||(s.locked||{})[own]||(i!==0&&i!==1)||!goods[id]||p.recipe[1-i]===id)return false;
-  if(p.recipe[i]!==id){p.recipe[i]=id;delete s.inv[own]}return true}
+  if(p.recipe[i]!==id){p.recipe[i]=id;for(const v of sites(s))delete v.inv[own];for(const t of rootOf(s).trucks||[])if(t.ware===own)t.load=0}return true}
 // Was die KI über die Firma festgelegt hat: Branche und Zutaten der eigenen Produkte.
 // Zutaten werden je Produkt nur einmal gesetzt und sind dann fest. Der Lagerbestand bleibt.
 function applyAi(s,ai){let changed=false;if(!ai)return changed;
@@ -189,8 +226,8 @@ function hire(s,d){s.workers=Math.max(0,Math.min(beds(s),s.workers+d));return s.
 // Eigene Produkte kommen zuletzt, weil sie nur aus anderen Waren bestehen.
 const order=Object.keys(goods),rank=id=>isOwn(id)?order.length:order.indexOf(id);
 function minute(s,plan){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)return;s.money-=wage;
-  const n=needed(s,plan),f=n?Math.min(1,s.workers/n):0,max=cap(s),inv=s.inv;
-  for(const{makes,level}of plan){const need=inputs(s,makes),free=Math.max(0,max-(inv[makes]||0));
+  const n=plan.reduce((x,p)=>x+buildings[p.type].workers*p.level,0),f=n?Math.min(1,s.workers/n):0;
+  for(const{makes,level,site}of plan){const need=inputs(s,makes),inv=site.inv,free=Math.max(0,cap(site)-(inv[makes]||0));
     let q=Math.min(level*f*(need.length?0.5:1),free);
     for(const id of need)q=Math.min(q,(inv[id]||0)/(need[0]===need[1]?2:1));
     if(q<=0)continue;for(const id of need)inv[id]-=q;inv[makes]=(inv[makes]||0)+q}}
@@ -213,23 +250,26 @@ function active(s,net=network(s)){const out=new Set();
 function advance(s,now){
   if(now<s.last){s.last=now;s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);return}
   const passed=Math.floor((now-s.last)/CFG.step),max=CFG.maxAway/CFG.step,n=Math.min(passed,max);
-  const plan=working(s).sort((a,b)=>rank(a.makes)-rank(b.makes));
-  const u=used(s),shop={count:connected(s).length,goods:[...consumer.filter(id=>id!=='own'),...ownIds(s)].filter(id=>!u.has(id))};
-  shop.goods.sort((a,b)=>basePrice(s,b)-basePrice(s,a));
-  for(let i=0;i<n;i++){minute(s,plan);villagesBuy(s,shop,s.last+(i+1)*CFG.step)}
+  const views=sites(s),plan=views.flatMap(v=>working(v).map(b=>({type:b.type,level:b.level,makes:b.makes,site:v}))).sort((a,b)=>rank(a.makes)-rank(b.makes));
+  const shops=views.map(v=>{const u=used(v);return{site:v,count:connected(v).length,goods:[...consumer.filter(id=>id!=='own'),...ownIds(s)].filter(id=>!u.has(id)).sort((a,b)=>basePrice(s,b)-basePrice(s,a))}});
+  for(let i=0;i<n;i++){minute(s,plan);driveTrucks(s,views);for(const shop of shops)villagesBuy(shop.site,shop,s.last+(i+1)*CFG.step)}
   s.last=passed>max?now:s.last+passed*CFG.step;
   s.eventAt=Math.min(s.eventAt,now+CFG.eventEvery);
   while(now>=s.eventAt&&s.queue.length<CFG.eventMax){addEvent(s);s.eventAt+=CFG.eventEvery}
   if(now>=s.eventAt)s.eventAt=now+CFG.eventEvery}
 
 // Alle angeschlossenen Läden zählen zusammen: jeder weitere Laden und jede Stufe bringt +10 %.
-const shopBonus=(s,net=network(s))=>Math.min(CFG.shopMax,Math.max(0,Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)-1)*CFG.shopBonus);
+const shopLevels=s=>{const net=network(s);return Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)};
+const shopBonus=s=>Math.min(CFG.shopMax,Math.max(0,sites(s).reduce((n,v)=>n+shopLevels(v),0)-1)*CFG.shopBonus);
 const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
 function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;s.hasSold=true;return sum}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.
 const sellable=s=>{const u=used(s);return Object.keys(s.inv).filter(id=>amount(s,id)&&!u.has(id))};
 const sellTotal=(s,now)=>!canSell(s)?0:sellable(s).reduce((n,id)=>n+amount(s,id)*shopPrice(s,id,now),0);
 const sellAll=(s,now)=>sellable(s).reduce((n,id)=>n+sell(s,id,now),0);
+// Dasselbe für alle Abteilungen mit Laden.
+const sellTotalEverywhere=(s,now)=>sites(s).reduce((n,v)=>n+sellTotal(v,now),0);
+const sellEverywhere=(s,now)=>sites(s).reduce((n,v)=>n+sellAll(v,now),0);
 
 // Tutorial: welcher Schritt ist als Nächstes dran? 0 bis 6, danach 7 = fertig.
 function tutorialStep(s){const net=network(s),has=f=>Object.keys(s.buildings).some(k=>f(s.buildings[k],k));
@@ -263,10 +303,15 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(s.branch&&!BRANCHES[s.branch])delete s.branch;
   s.lands=s.lands||[];s.roads=s.roads||{};s.seed=s.seed||1;s.sold=s.sold||0;
   if(!Array.isArray(s.lands)||!s.lands.every(l=>l&&str(l.c))||!num(s.sold)||!num(s.seed))return null;
-  if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?canMake(s,b.type,b.makes):!b.makes)))return null;
+  s.deps=s.deps||[];s.trucks=s.trucks||[];
+  if(!Array.isArray(s.deps)||s.deps.length>CFG.maxDeps||!s.deps.every(d=>d&&DEPS[d.type]&&str(d.name)&&d.buildings&&d.roads&&d.inv&&num(d.seed)&&Array.isArray(d.lands)&&d.lands.every(l=>l&&str(l.c))))return null;
+  for(const v of sites(s)){
+    if(!Object.entries(v.buildings).every(([k,b])=>b&&buildings[b.type]&&allowed(v,b.type)&&buildableGround(ground(v,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?canMake(s,b.type,b.makes):!b.makes)))return null;
+    if(!Object.entries(v.inv).every(([id,n])=>knownWare(s,id)&&num(n)))return null}
+  if(!Array.isArray(s.trucks)||!s.trucks.every(t=>t&&validRoute(s,t.from,t.to,t.ware)&&num(t.t)&&num(t.load)))return null;
   return s}catch(e){return null}}
 
 const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
-  newGame,build,upgrade,setMakes,setRecipe,addProduct,tutorialStep,BRANCHES,applyAi,validEvent,setKiEvents,eventOf,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
+  newGame,build,upgrade,setMakes,setRecipe,addProduct,DEPS,allowed,site,sites,depName,addDep,renameDep,addTruck,removeTruck,truckState,sellTotalEverywhere,sellEverywhere,tutorialStep,BRANCHES,applyAi,validEvent,setKiEvents,eventOf,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);

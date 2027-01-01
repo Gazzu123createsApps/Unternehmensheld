@@ -1,7 +1,7 @@
 // Holt immer zuerst die neue Version aus dem Netz, ohne Netz die gespeicherte.
 // Bei jeder neuen Version die Zahl hinter ?v= hier und in index.html erhöhen.
-const CACHE='uh-10';
-const FILES=['./','index.html','game.js?v=10','events.js?v=10','map.js?v=10','cloud.js?v=10','manifest.webmanifest','icon-192.png?v=4','icon-512.png?v=4'];
+const CACHE='uh-11';
+const FILES=['./','index.html','game.js?v=11','events.js?v=11','map.js?v=11','cloud.js?v=11','manifest.webmanifest','icon-192.png?v=4','icon-512.png?v=4'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)))});
 // Nur eigene alte Speicher löschen: Kursheld liegt auf derselben Adresse.
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('uh-')&&n!==CACHE).map(n=>caches.delete(n))))));
