@@ -4,9 +4,11 @@
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
 // Branchen, in die die KI eine Geschäftsidee einordnen darf.
 const BRANCHES={essen:'Essen',getraenke:'Getränke',kleidung:'Kleidung',moebel:'Möbel und Holz',technik:'Technik',fahrzeuge:'Fahrzeuge',spielzeug:'Spielzeug',sonstiges:'Sonstiges'};
-const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,maxProducts:5,size:12,maxLevel:3,
+// Geld gibt es etwa so schwer wie in Kursheld (dort höchstens 2.000 € am Tag mit Vokabeln).
+// dayLimit = höchstens so viel verdient man an einem Tag; eventEuro = Euro je „Prozent“ eines Ereignisses.
+const CFG={start:10000,dayLimit:2000,eventEuro:20,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,maxProducts:5,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
-  chunk:6,landCost:10000,depCost:20000,maxDeps:6,truckCost:3000,truckLoad:50,truckTime:5,maxTrucks:20,shopCost:4000,roadCost:200,villageBuys:5};
+  chunk:6,landCost:2000,depCost:4000,maxDeps:6,truckCost:600,truckLoad:50,truckTime:5,maxTrucks:20,shopCost:800,roadCost:40,villageBuys:5};
 // Diese Waren kaufen Dörfer.
 const consumer=['brot','kuchen','kekse','spielzeug','moebel','kleidung','schuhe','tasche','kaese','joghurt','konserven','chips','saft','cappuccino','schokolade','marmelade','pralinen','lebkuchen','own'];
 
@@ -43,27 +45,27 @@ for(const[id,[name,a,b]]of Object.entries(made))goods[id]={name,in:[a,b],price:M
 // where: 'grass' = Wiese, 'forest' = Waldfeld, 'shore' = Wiese direkt am Wasser
 const B=(name,cost,workers,where,makes,text)=>({name,cost,workers,where,makes,text});
 const buildings={
- sawmill:B('Sägewerk',7000,2,'forest',['holz','laub','harz','kautschuk']),
- farm:B('Bauernhof',6000,2,'grass',['getreide','baumwolle','ruebe','gemuese','obst','kartoffel','kakao','kaffee']),
- ranch:B('Viehhof',7000,2,'grass',['milch','eier','wolle','honig','leder']),
- quarry:B('Steinbruch',6000,2,'grass',['stein','sand','lehm','marmor','salz']),
- mine:B('Bergwerk',9000,3,'grass',['erz','kohle','kupfer','silber','gold','oel']),
- fisher:B('Fischerhütte',6000,2,'shore',['fisch','wasser']),
- joinery:B('Schreinerei',11000,3,'grass',['bretter','papier','moebel','spielzeug']),
- mill:B('Mühle',10000,3,'grass',['mehl','zucker']),
- bakery:B('Bäckerei',12000,4,'grass',['brot','kuchen','kekse']),
- dairy:B('Lebensmittelwerk',13000,4,'grass',['kaese','joghurt','konserven','chips']),
- weaving:B('Weberei',12000,4,'grass',['stoff','garn','kleidung','schuhe','tasche']),
- furnace:B('Schmelze',14000,4,'grass',['eisen','glas','ziegel','draht','farbe']),
- workshop:B('Werkstatt',18000,5,'grass',['werkzeug','maschinen','fenster','lampen','haeuser','handy','auto']),
- sweets:B('Süßwarenfabrik',13000,4,'grass',['schokolade','marmelade','pralinen','lebkuchen']),
- drinks:B('Getränkefabrik',12000,4,'grass',['saft','roestkaffee','cappuccino']),
- refinery:B('Raffinerie',17000,5,'grass',['benzin','plastik','reifen']),
- goldsmith:B('Goldschmiede',19000,4,'grass',['schmuck','besteck','uhr','statue']),
- own:B('Deine Fabrik',20000,5,'grass',['own'],'macht dein eigenes Produkt aus 2 Waren deiner Wahl'),
+ sawmill:B('Sägewerk',1400,2,'forest',['holz','laub','harz','kautschuk']),
+ farm:B('Bauernhof',1200,2,'grass',['getreide','baumwolle','ruebe','gemuese','obst','kartoffel','kakao','kaffee']),
+ ranch:B('Viehhof',1400,2,'grass',['milch','eier','wolle','honig','leder']),
+ quarry:B('Steinbruch',1200,2,'grass',['stein','sand','lehm','marmor','salz']),
+ mine:B('Bergwerk',1800,3,'grass',['erz','kohle','kupfer','silber','gold','oel']),
+ fisher:B('Fischerhütte',1200,2,'shore',['fisch','wasser']),
+ joinery:B('Schreinerei',2200,3,'grass',['bretter','papier','moebel','spielzeug']),
+ mill:B('Mühle',2000,3,'grass',['mehl','zucker']),
+ bakery:B('Bäckerei',2400,4,'grass',['brot','kuchen','kekse']),
+ dairy:B('Lebensmittelwerk',2600,4,'grass',['kaese','joghurt','konserven','chips']),
+ weaving:B('Weberei',2400,4,'grass',['stoff','garn','kleidung','schuhe','tasche']),
+ furnace:B('Schmelze',2800,4,'grass',['eisen','glas','ziegel','draht','farbe']),
+ workshop:B('Werkstatt',3600,5,'grass',['werkzeug','maschinen','fenster','lampen','haeuser','handy','auto']),
+ sweets:B('Süßwarenfabrik',2600,4,'grass',['schokolade','marmelade','pralinen','lebkuchen']),
+ drinks:B('Getränkefabrik',2400,4,'grass',['saft','roestkaffee','cappuccino']),
+ refinery:B('Raffinerie',3400,5,'grass',['benzin','plastik','reifen']),
+ goldsmith:B('Goldschmiede',3800,4,'grass',['schmuck','besteck','uhr','statue']),
+ own:B('Deine Fabrik',4000,5,'grass',['own'],'macht dein eigenes Produkt aus 2 Waren deiner Wahl'),
  shop:B('Laden',CFG.shopCost,0,'grass',null,'hier verkaufst du deine Waren, braucht einen Weg zum Lager'),
- store:B('Lager',5000,0,'grass',null,'mehr Platz für jede Ware'),
- house:B('Wohnhaus',6000,0,'grass',null,'Platz für Arbeiter')};
+ store:B('Lager',1000,0,'grass',null,'mehr Platz für jede Ware'),
+ house:B('Wohnhaus',1200,0,'grass',null,'Platz für Arbeiter')};
 CFG.buildings=buildings;CFG.goods=goods;
 
 // Abteilungen: Jede hat eine eigene Karte mit eigenem Lager. Der Typ bestimmt, was man dort bauen darf.
@@ -225,20 +227,26 @@ function hire(s,d){s.workers=Math.max(0,Math.min(beds(s),s.workers+d));return s.
 // Eine Spielminute: erst Grundstoffe, dann Weiterverarbeitung in Zutaten-Reihenfolge.
 // Eigene Produkte kommen zuletzt, weil sie nur aus anderen Waren bestehen.
 const order=Object.keys(goods),rank=id=>isOwn(id)?order.length:order.indexOf(id);
-function minute(s,plan){const wage=s.workers*CFG.wage/60;if(!s.workers||s.money<wage)return;s.money-=wage;
+function minute(s,plan){if(!s.workers)return;
   const n=plan.reduce((x,p)=>x+buildings[p.type].workers*p.level,0),f=n?Math.min(1,s.workers/n):0;
   for(const{makes,level,site}of plan){const need=inputs(s,makes),inv=site.inv,free=Math.max(0,cap(site)-(inv[makes]||0));
     let q=Math.min(level*f*(need.length?0.5:1),free);
     for(const id of need)q=Math.min(q,(inv[id]||0)/(need[0]===need[1]?2:1));
     if(q<=0)continue;for(const id of need)inv[id]-=q;inv[makes]=(inv[makes]||0)+q}}
 
+// Tagesgrenze: Läden, Dörfer und Ereignisse zusammen.
+const dayOf=t=>Math.floor((t-new Date(t).getTimezoneOffset()*60000)/864e5);
+const earned=(s,now)=>s.earn&&s.earn.day===dayOf(now)?s.earn.sum:0;
+const left=(s,now)=>Math.max(0,CFG.dayLimit-earned(s,now));
+function earn(s,sum,now){s.earn={day:dayOf(now),sum:earned(s,now)+sum};s.money+=sum}
+
 // Jedes verbundene Dorf kauft Waren, die keine deiner Fabriken als Zutat braucht; teure zuerst.
-function villagesBuy(s,shop,now){let left=shop.count*CFG.villageBuys;if(!left)return;
-  for(const id of shop.goods){const n=Math.min(left,amount(s,id));if(!n)continue;const sum=n*price(s,id,now);s.inv[id]-=n;s.money+=sum;s.sold+=sum;left-=n;if(!left)return}}
+function villagesBuy(s,shop,now){let rest=shop.count*CFG.villageBuys;if(!rest)return;
+  for(const id of shop.goods){const p=price(s,id,now),n=Math.min(rest,amount(s,id),Math.floor(left(s,now)/p));if(n<=0)continue;s.inv[id]-=n;earn(s,n*p,now);s.sold+=n*p;rest-=n;if(!rest)return}}
 
 // Welche Gebäude arbeiten gerade wirklich? (für die Bewegungen auf der Karte)
 function active(s,net=network(s)){const out=new Set();
-  if(s.workers&&s.money>=s.workers*CFG.wage/60){
+  if(s.workers){
     const todo=Object.keys(s.buildings).filter(k=>s.buildings[k].makes&&linked(s,k,net)).sort((a,b)=>rank(s.buildings[a].makes)-rank(s.buildings[b].makes));
     const fresh=new Set(),need=used(s);
     for(const k of todo){const m=s.buildings[k].makes;
@@ -262,13 +270,16 @@ function advance(s,now){
 const shopLevels=s=>{const net=network(s);return Object.keys(s.buildings).reduce((n,k)=>s.buildings[k].type==='shop'&&linked(s,k,net)?n+s.buildings[k].level:n,0)};
 const shopBonus=s=>Math.min(CFG.shopMax,Math.max(0,sites(s).reduce((n,v)=>n+shopLevels(v),0)-1)*CFG.shopBonus);
 const shopPrice=(s,id,now)=>Math.round(price(s,id,now)*(100+shopBonus(s))/100);
-function sell(s,id,now){const n=amount(s,id);if(!n||!canSell(s))return 0;const sum=n*shopPrice(s,id,now);s.inv[id]-=n;s.money+=sum;s.hasSold=true;return sum}
+function sell(s,id,now){if(!canSell(s))return 0;const p=shopPrice(s,id,now),n=Math.min(amount(s,id),Math.floor(left(s,now)/p));if(n<=0)return 0;
+  s.inv[id]-=n;earn(s,n*p,now);s.hasSold=true;return n*p}
 // Verkauft alles, was keine deiner Fabriken als Zutat braucht.
 const sellable=s=>{const u=used(s);return Object.keys(s.inv).filter(id=>amount(s,id)&&!u.has(id))};
-const sellTotal=(s,now)=>!canSell(s)?0:sellable(s).reduce((n,id)=>n+amount(s,id)*shopPrice(s,id,now),0);
+// Was ein Verkauf jetzt bringen würde, mit Tagesgrenze.
+const sellTotal=(s,now)=>{if(!canSell(s))return 0;let rest=left(s,now);
+  for(const id of sellable(s)){const p=shopPrice(s,id,now);rest-=p*Math.min(amount(s,id),Math.floor(rest/p))}return left(s,now)-rest};
 const sellAll=(s,now)=>sellable(s).reduce((n,id)=>n+sell(s,id,now),0);
 // Dasselbe für alle Abteilungen mit Laden.
-const sellTotalEverywhere=(s,now)=>sites(s).reduce((n,v)=>n+sellTotal(v,now),0);
+const sellTotalEverywhere=(s,now)=>Math.min(left(rootOf(s),now),sites(s).reduce((n,v)=>n+sellTotal(v,now),0));
 const sellEverywhere=(s,now)=>sites(s).reduce((n,v)=>n+sellAll(v,now),0);
 
 // Tutorial: welcher Schritt ist als Nächstes dran? 0 bis 6, danach 7 = fertig.
@@ -286,8 +297,8 @@ const clamp=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0));
 const eventOf=(s,events,id)=>(s.ki||[]).find(x=>x.id===id)||events.find(x=>x.id===id);
 function answer(s,events,i,now){const e=eventOf(s,events,s.queue[0]),c=e&&e.choices[i];
   if(!c){if(!e)s.queue.shift();return null}
-  const delta=Math.round(value(s)*clamp(c.money,10)/100),before=s.money;
-  s.money=Math.max(0,s.money+delta);
+  const delta=clamp(c.money,10)*CFG.eventEuro,before=s.money;
+  if(delta>0)earn(s,Math.min(delta,left(s,now)),now);else s.money=Math.max(0,s.money+delta);
   const pct=clamp(c.price,30);if(pct)s.boost={pct,until:now+4*3600e3};
   s.queue.shift();return{money:s.money-before,price:pct,result:c.result}}
 
@@ -303,6 +314,7 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(s.branch&&!BRANCHES[s.branch])delete s.branch;
   s.lands=s.lands||[];s.roads=s.roads||{};s.seed=s.seed||1;s.sold=s.sold||0;
   if(!Array.isArray(s.lands)||!s.lands.every(l=>l&&str(l.c))||!num(s.sold)||!num(s.seed))return null;
+  if(s.earn&&!(num(s.earn.day)&&num(s.earn.sum)))delete s.earn;
   s.deps=s.deps||[];s.trucks=s.trucks||[];
   if(!Array.isArray(s.deps)||s.deps.length>CFG.maxDeps||!s.deps.every(d=>d&&DEPS[d.type]&&str(d.name)&&d.buildings&&d.roads&&d.inv&&num(d.seed)&&Array.isArray(d.lands)&&d.lands.every(l=>l&&str(l.c))))return null;
   for(const v of sites(s)){
@@ -312,6 +324,6 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   return s}catch(e){return null}}
 
 const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
-  newGame,build,upgrade,setMakes,setRecipe,addProduct,DEPS,allowed,site,sites,depName,addDep,renameDep,addTruck,removeTruck,truckState,sellTotalEverywhere,sellEverywhere,tutorialStep,BRANCHES,applyAi,validEvent,setKiEvents,eventOf,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
+  newGame,build,upgrade,setMakes,setRecipe,addProduct,DEPS,allowed,site,sites,depName,addDep,renameDep,addTruck,removeTruck,truckState,sellTotalEverywhere,sellEverywhere,tutorialStep,earned,left,BRANCHES,applyAi,validEvent,setKiEvents,eventOf,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);

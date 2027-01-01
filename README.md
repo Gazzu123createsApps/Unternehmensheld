@@ -9,7 +9,7 @@ Gründe eine Firma, baue sie auf deiner Insel aus und verdiene Spielgeld.
    `https://gazzu123createsapps.github.io/Unternehmensheld/`
 
 ## Zahlen ändern
-Preise, Löhne und Zeiten stehen oben in `game.js`, die Ereignisse in `events.js`.
+Preise, das Tageslimit und Zeiten stehen oben in `game.js`, die Ereignisse in `events.js`.
 Nach Änderungen testen: `node --test tests/*.test.js`
 
 ## Konten und Rangliste

@@ -98,10 +98,10 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=11"></script>
-<script src="events.js?v=11"></script>
-<script src="map.js?v=11"></script>
-<script src="cloud.js?v=11"></script>
+<script src="game.js?v=12"></script>
+<script src="events.js?v=12"></script>
+<script src="map.js?v=12"></script>
+<script src="cloud.js?v=12"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -212,7 +212,7 @@ function header(){tutorial();if(!S)return;
  const v=V();$('hStock').textContent=num(Object.keys(v.inv).reduce((n,id)=>n+UH.amount(v,id),0));
  const own=UH.ownIds(S);$('hProd').textContent=num(UH.sites(S).reduce((n,w)=>n+own.reduce((m,id)=>m+UH.amount(w,id),0),0));$('lProd').textContent=own.length>1?'Eigene Produkte':S.prodName;
  $('hWork').textContent=S.workers+' / '+UH.beds(S);
- const sum=UH.sellTotalEverywhere(S,Date.now());depBar();$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.sites(S).some(w=>UH.canSell(w))?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
+ const sum=UH.sellTotalEverywhere(S,Date.now());depBar();$('sell').disabled=!sum;$('sell').textContent=sum?'Verkaufen: '+eur(sum):UH.sites(S).some(w=>UH.canSell(w)&&UH.sellable(w).some(id=>UH.amount(w,id)))?'Für heute genug verdient':UH.sites(S).some(w=>UH.canSell(w))?'Noch nichts zu verkaufen':'Zum Verkaufen: Laden mit Weg zum Lager'}
 // Leiste zum Umschalten zwischen den Abteilungen; nur neu bauen, wenn sich etwas ändert.
 let barKey='';
 function depBar(){const names=[0,...(S.deps||[]).map((d,i)=>i+1)].map(i=>UH.depName(S,i)),key=JSON.stringify([names,cur,tab==='deps']);if(key===barKey)return;barKey=key;
@@ -283,7 +283,7 @@ function landSheet(){const v=V();return[el('h2',{},'Neues Land'),el('p',{},`6 ×
  btn('Schließen',()=>{landSel=null;show()},'alt')]}
 function villageSheet(close){const c=UH.chunkOf(selected),on=UH.connected(V()).includes(c);
  return[el('h2',{},on?'Dorf (verbunden)':'Dorf (noch nicht verbunden)'),
-  el('p',{},on?`Das Dorf kauft bis zu ${C.villageBuys*10} Waren pro Minute, die teuersten zuerst.`:'Baue ein Lager und lege Wege vom Lager bis an das Dorf. Dann kauft es automatisch ein.'),
+  el('p',{},on?`Das Dorf kauft bis zu ${C.villageBuys*10} Waren pro Minute, die teuersten zuerst, bis du dein Tageslimit erreicht hast.`:'Baue ein Lager und lege Wege vom Lager bis an das Dorf. Dann kauft es automatisch ein.'),
   el('p',{},'Es kauft: '+UH.consumer.map(gn).join(', ')+'. Waren, die deine Fabriken als Zutat brauchen, bleiben im Lager.'),
   el('p',{},`Alle Dörfer zusammen haben dir ${eur(S.sold)} gezahlt.`),close]}
 function tileSheet(){const v=V(),b=v.buildings[selected],close=btn('Schließen',()=>{selected=null;show()},'alt');
@@ -307,21 +307,21 @@ function tileSheet(){const v=V(),b=v.buildings[selected],close=btn('Schließen',
  return parts}
 function stockSheet(){const v=V(),now=Date.now(),need=UH.used(v),ids=[...Object.keys(C.goods),...UH.ownIds(S)].filter(id=>UH.amount(v,id));
  const open=UH.canSell(v);
- return[el('h2',{},`Lager: ${UH.depName(S,cur)}`),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(v))} Stück hinein.`),
+ return[el('h2',{},`Lager: ${UH.depName(S,cur)}`),el('p',{},`Heute kannst du noch ${eur(UH.left(S,now))} verdienen.`),...(open?[]:[el('p',{className:'bad'},'⚠ Zum Verkaufen brauchst du einen Laden, der per Weg mit dem Lager verbunden ist.')]),el('p',{},`Von jeder Ware passen ${num(UH.cap(v))} Stück hinein.`),
   ...(ids.length?ids.map(id=>{const n=UH.amount(v,id);return el('div',{className:'good'},
     el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.shopPrice(v,id,now)} € pro Stück${need.has(id)?', wird hier gebraucht oder abgeholt':''}`)),
     btn(eur(n*UH.shopPrice(v,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(v,id,Date.now())));act()},'',!open))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
 function eventSheet(){const e=UH.eventOf(S,UH_EVENTS,S.queue[0]);
  if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
  return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
-  const info=[c.money?`Geld ${c.money>0?'+':''}${c.money} %`:'',c.price?`Preis ${c.price>0?'+':''}${c.price} %`:''].filter(Boolean).join(', ');
+  const info=[c.money?`Geld ${c.money>0?'+':''}${c.money*C.eventEuro} €`:'',c.price?`Preis ${c.price>0?'+':''}${c.price} %`:''].filter(Boolean).join(', ');
   return btn(fill(c.label)+(info?` (${info})`:''),()=>{const r=UH.answer(S,UH_EVENTS,i,Date.now());if(r)toast(fill(r.result));act()},i?'alt':'')})]}
 function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
  return[el('h2',{},S.name),el('p',{},S.idea),...(S.branch?[el('p',{},`Branche: ${UH.BRANCHES[S.branch]}`)]:[]),...kurshelds(),
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
-  el('p',{},`Lohn: ${eur(S.workers*C.wage/60)} pro Minute`),workerRow(),
+  el('p',{},`Heute verdient: ${eur(UH.earned(S,Date.now()))} von höchstens ${eur(C.dayLimit)}. Morgen geht es weiter.`),workerRow(),
   btn('Tutorial ansehen',()=>{S.tut=true;tab='map';act()},'alt'),
   btn('Neu anfangen',()=>{if(confirm('Wirklich die Firma löschen und neu gründen?')){clearTimeout(pushTimer);pushTimer=null;if(user)UHCloud.remove(user.uid).catch(e=>toast(UHCloud.message(e)));try{localStorage.removeItem(KEY)}catch(e){}S=null;pieces.clear();selected=null;tab='map';show()}},'danger')]}
 // --- Konto und Rangliste ---
