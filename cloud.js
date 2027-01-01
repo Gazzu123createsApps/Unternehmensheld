@@ -6,7 +6,7 @@
 const CONFIG={apiKey:'AIzaSyBGACEa-2RDZFgq49LEtdCLViaGxjlM8rc',authDomain:'kursheld-320e2.firebaseapp.com',projectId:'kursheld-320e2',appId:'1:262406464514:web:b3239a10f4ce4ad2fcb31b'};
 const SDK='https://www.gstatic.com/firebasejs/10.12.2/';
 let au,fs,auth,db,ready=null;
-const nameOk=n=>/^[A-Za-z0-9ÄÖÜäöüß_\-]{3,16}$/.test(n)&&n.toLowerCase()!=='adminzugang';
+const nameOk=n=>/^[A-Za-z0-9ÄÖÜäöüß_\-]{3,16}$/.test(n)&&!['adminzugang','uhbot'].includes(n.toLowerCase());
 const mail=n=>n.toLowerCase().replace(/[äöüß]/g,c=>({'ä':'ae','ö':'oe','ü':'ue','ß':'ss'})[c])+'@spieler.kursheld.invalid';
 function message(e){const c=(e&&e.code)||'';
   if(c.includes('email-already-in-use'))return'Dieser Name ist schon vergeben. Hast du schon ein Kursheld-Konto, tippe auf Anmelden.';
@@ -33,12 +33,16 @@ function write(uid,synced,state,savedAt,rank){return fs.runTransaction(db,async 
   const ref=fs.doc(db,'uh_users',uid),old=await t.get(ref);
   if(old.exists()&&old.data().savedAt!==synced)return old.data();
   t.set(ref,{state,savedAt});t.set(fs.doc(db,'uh_rank',uid),{...rank,updatedAt:savedAt});return null})}
-async function remove(uid){await fs.deleteDoc(fs.doc(db,'uh_users',uid));await fs.deleteDoc(fs.doc(db,'uh_rank',uid))}
+async function remove(uid){await fs.deleteDoc(fs.doc(db,'uh_ideas',uid)).catch(()=>{});await fs.deleteDoc(fs.doc(db,'uh_users',uid));await fs.deleteDoc(fs.doc(db,'uh_rank',uid))}
 async function ranking(){const q=fs.query(fs.collection(db,'uh_rank'),fs.orderBy('worth','desc'),fs.limit(50));
   return(await fs.getDocs(q)).docs.map(d=>({uid:d.id,...d.data()}))}
 
 // Nur lesen: der eigene Eintrag, den Kursheld in seine Rangliste schreibt (Bargeld und Gesamtvermögen).
 async function kursheld(uid){const d=await fs.getDoc(fs.doc(db,'leaderboard',uid));return d.exists()?{cash:d.data().cash,worth:d.data().worth}:null}
 
-window.UHCloud={kursheld,start,register,login,logout,read,write,remove,ranking,nameOk,message};
+// Für die KI: Idee und Produktnamen hochladen, Ergebnis lesen.
+const saveIdea=(uid,idea,products)=>fs.setDoc(fs.doc(db,'uh_ideas',uid),{idea,products,updatedAt:Date.now()});
+const readAi=async uid=>{const d=await fs.getDoc(fs.doc(db,'uh_ai',uid));return d.exists()?d.data():null};
+
+window.UHCloud={saveIdea,readAi,kursheld,start,register,login,logout,read,write,remove,ranking,nameOk,message};
 })();

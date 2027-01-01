@@ -20,4 +20,31 @@
         && request.resource.data.worth < 1000000000000
         && request.resource.data.updatedAt is number;
     }
+    // KI: Nur das Konto "uhbot" darf alle Ideen lesen. Es muss VOR dem Veröffentlichen einmal angelegt werden.
+    function isBot() { return signedIn() && request.auth.token.email == 'uhbot@spieler.kursheld.invalid'; }
+    function goodId(g) { return g in ['holz','laub','harz','getreide','baumwolle','ruebe','gemuese','milch','eier','wolle','stein','sand','lehm','erz','kohle','kupfer','fisch','wasser','obst','kartoffel','kakao','kaffee','kautschuk','honig','leder','marmor','salz','silber','gold','oel','bretter','papier','moebel','mehl','zucker','brot','kuchen','kekse','kaese','joghurt','konserven','stoff','garn','kleidung','glas','ziegel','eisen','draht','saft','marmelade','chips','roestkaffee','cappuccino','schokolade','pralinen','lebkuchen','schuhe','tasche','benzin','plastik','reifen','schmuck','besteck','statue','werkzeug','maschinen','fenster','lampen','farbe','spielzeug','haeuser','uhr','handy','auto']; }
+    function recipe(r) { return r.keys().hasOnly(['name', 'a', 'b']) && r.name is string && r.name.size() <= 20
+      && goodId(r.a) && goodId(r.b) && r.a != r.b; }
+    match /uh_ideas/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isBot());
+      allow delete: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid && notDeleted()
+        && request.resource.data.keys().hasOnly(['idea', 'products', 'updatedAt'])
+        && request.resource.data.idea is string && request.resource.data.idea.size() <= 300
+        && request.resource.data.products is list && request.resource.data.products.size() <= 5
+        && request.resource.data.updatedAt is number;
+    }
+    // Was die KI festlegt: eine Branche aus der Liste und Zutaten aus den Waren des Spiels.
+    match /uh_ai/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isBot());
+      allow create, update: if isBot()
+        && request.resource.data.keys().hasOnly(['branch', 'own', 'own2', 'own3', 'own4', 'own5', 'updatedAt'])
+        && request.resource.data.branch in ['essen', 'getraenke', 'kleidung', 'moebel', 'technik', 'fahrzeuge', 'spielzeug', 'sonstiges']
+        && request.resource.data.updatedAt is number
+        && (!('own' in request.resource.data) || recipe(request.resource.data.own))
+        && (!('own2' in request.resource.data) || recipe(request.resource.data.own2))
+        && (!('own3' in request.resource.data) || recipe(request.resource.data.own3))
+        && (!('own4' in request.resource.data) || recipe(request.resource.data.own4))
+        && (!('own5' in request.resource.data) || recipe(request.resource.data.own5));
+    }
     // ---------- Unternehmensheld: Ende ----------

@@ -2,6 +2,8 @@
 'use strict';
 // Alle Zahlen des Spiels stehen hier.
 // step = so viele Millisekunden dauert eine Spielminute (6 Sekunden = 10-faches Tempo).
+// Branchen, in die die KI eine Geschäftsidee einordnen darf.
+const BRANCHES={essen:'Essen',getraenke:'Getränke',kleidung:'Kleidung',moebel:'Möbel und Holz',technik:'Technik',fahrzeuge:'Fahrzeuge',spielzeug:'Spielzeug',sonstiges:'Sonstiges'};
 const CFG={start:50000,wage:30,capBase:1000,capStore:2000,beds:6,step:6e3,maxAway:8*3600e3,eventEvery:30*60e3,eventMax:5,shopBonus:10,shopMax:100,maxProducts:5,size:12,maxLevel:3,
   value:2.2,ownValue:2.6,
   chunk:6,landCost:10000,shopCost:4000,roadCost:200,villageBuys:5};
@@ -137,6 +139,8 @@ const inputs=(s,makes)=>isOwn(makes)?product(s,makes).recipe:goods[makes].in||[]
 const used=s=>new Set(list(s).flatMap(b=>b.makes?inputs(s,b.makes):[]));
 
 function pick(s){const all=root.UH_EVENTS||(typeof require==='function'?require('./events.js'):[]);
+  // Neue KI-Ereignisse kommen zuerst dran.
+  const ki=(s.ki||[]).find(e=>!s.queue.includes(e.id)&&!s.seen.includes(e.id));if(ki)return ki.id;
   const free=all.filter(e=>!s.queue.includes(e.id)&&!s.seen.includes(e.id));
   const pool=free.length?free:all.filter(e=>!s.queue.includes(e.id));
   return pool.length?pool[Math.floor(Math.random()*pool.length)].id:null}
@@ -151,8 +155,27 @@ function build(s,key,type){const b=buildings[type];
   s.money-=b.cost;s.buildings[key]={type,level:1,makes:b.makes?b.makes[0]:null};return true}
 function upgrade(s,key){const b=s.buildings[key],c=b&&upgradeCost(b);if(!c||s.money<c)return false;s.money-=c;b.level++;return true}
 function setMakes(s,key,makes){const b=s.buildings[key];if(!b||!canMake(s,b.type,makes))return false;b.makes=makes;return true}
-function setRecipe(s,i,id,own='own'){const p=product(s,own);if(!p||(i!==0&&i!==1)||!goods[id]||p.recipe[1-i]===id)return false;
+function setRecipe(s,i,id,own='own'){const p=product(s,own);if(!p||(s.locked||{})[own]||(i!==0&&i!==1)||!goods[id]||p.recipe[1-i]===id)return false;
   if(p.recipe[i]!==id){p.recipe[i]=id;delete s.inv[own]}return true}
+// Was die KI über die Firma festgelegt hat: Branche und Zutaten der eigenen Produkte.
+// Zutaten werden je Produkt nur einmal gesetzt und sind dann fest. Der Lagerbestand bleibt.
+function applyAi(s,ai){let changed=false;if(!ai)return changed;
+  if(BRANCHES[ai.branch]&&s.branch!==ai.branch){s.branch=ai.branch;changed=true}
+  for(const id of ownIds(s)){const r=ai[id];
+    if(!r||(s.locked||{})[id]||r.name!==goodName(s,id)||!goods[r.a]||!goods[r.b]||r.a===r.b)continue;
+    const p=product(s,id);if(id==='own')s.recipe=[r.a,r.b];else p.recipe=[r.a,r.b];
+    (s.locked=s.locked||{})[id]=true;changed=true}
+  return changed}
+
+// Ein Ereignis aus ki.json wird nur genommen, wenn es genau so aussieht wie vorgesehen.
+const text=(v,max)=>typeof v==='string'&&v.length>0&&v.length<=max&&!/https?:|www\./i.test(v);
+const within=(v,max)=>Number.isInteger(v)&&Math.abs(v)<=max;
+const validEvent=e=>!!e&&/^ki-[a-z0-9-]{1,50}$/.test(e.id)&&text(e.title,40)&&text(e.text,200)&&Array.isArray(e.choices)&&e.choices.length>=2&&e.choices.length<=3&&
+  e.choices.every(c=>c&&text(c.label,40)&&text(c.result,160)&&within(c.money,10)&&within(c.price,30));
+// Neue KI-Ereignisse der eigenen Branche merken; noch wartende bleiben erhalten.
+function setKiEvents(s,events){const fresh=(Array.isArray(events)?events:[]).filter(validEvent).slice(-6),ids=new Set(fresh.map(e=>e.id));
+  s.ki=[...(s.ki||[]).filter(e=>s.queue.includes(e.id)&&!ids.has(e.id)),...fresh]}
+
 // Erfindet ein neues eigenes Produkt und gibt seine Kennung zurück.
 function addProduct(s,name){name=String(name).trim().slice(0,20);const ids=ownIds(s);
   if(!name||ids.length>=CFG.maxProducts||ids.some(id=>goodName(s,id).toLowerCase()===name.toLowerCase()))return null;
@@ -220,7 +243,8 @@ function tutorialStep(s){const net=network(s),has=f=>Object.keys(s.buildings).so
   const i=done.indexOf(false);return i<0?6:i}
 
 const clamp=(v,m)=>Math.max(-m,Math.min(m,Number(v)||0));
-function answer(s,events,i,now){const e=events.find(x=>x.id===s.queue[0]),c=e&&e.choices[i];
+const eventOf=(s,events,id)=>(s.ki||[]).find(x=>x.id===id)||events.find(x=>x.id===id);
+function answer(s,events,i,now){const e=eventOf(s,events,s.queue[0]),c=e&&e.choices[i];
   if(!c){if(!e)s.queue.shift();return null}
   const delta=Math.round(value(s)*clamp(c.money,10)/100),before=s.money;
   s.money=Math.max(0,s.money+delta);
@@ -235,12 +259,14 @@ function load(text,now){try{const s=JSON.parse(text),num=v=>Number.isFinite(v),s
   if(!Array.isArray(s.recipe)||s.recipe.length!==2||!s.recipe.every(id=>goods[id]))return null;
   if(s.products&&!(Array.isArray(s.products)&&s.products.length<CFG.maxProducts&&s.products.every(p=>p&&str(p.name)&&Array.isArray(p.recipe)&&p.recipe.length===2&&p.recipe.every(id=>goods[id]))))return null;
   if(!Object.entries(s.inv).every(([id,v])=>(goods[id]||ownIds(s).includes(id))&&num(v)))return null;
+  if(s.ki&&!(Array.isArray(s.ki)&&s.ki.every(validEvent)))delete s.ki;
+  if(s.branch&&!BRANCHES[s.branch])delete s.branch;
   s.lands=s.lands||[];s.roads=s.roads||{};s.seed=s.seed||1;s.sold=s.sold||0;
   if(!Array.isArray(s.lands)||!s.lands.every(l=>l&&str(l.c))||!num(s.sold)||!num(s.seed))return null;
   if(!Object.entries(s.buildings).every(([k,b])=>b&&buildings[b.type]&&buildableGround(ground(s,k))&&[1,2,3].includes(b.level)&&(buildings[b.type].makes?canMake(s,b.type,b.makes):!b.makes)))return null;
   return s}catch(e){return null}}
 
 const api={CFG,consumer,xy,chunkOf,owned,isStart,ground,isRoad,fits,forSale,buyLand,buildRoad,removeRoad,connected,network,linked,canSell,active,shopBonus,shopPrice,beds,cap,needed,invested,upgradeCost,goodName,price,amount,value,inputs,used,
-  newGame,build,upgrade,setMakes,setRecipe,addProduct,tutorialStep,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
+  newGame,build,upgrade,setMakes,setRecipe,addProduct,tutorialStep,BRANCHES,applyAi,validEvent,setKiEvents,eventOf,ownIds,product,isOwn,demolish,hire,advance,sell,sellable,sellTotal,sellAll,answer,load};
 if(typeof module!=='undefined')module.exports=api;else root.UH=api;
 })(typeof window!=='undefined'?window:globalThis);

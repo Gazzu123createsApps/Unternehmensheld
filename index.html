@@ -94,10 +94,10 @@ summary{font-weight:700;padding:14px;min-height:48px;cursor:pointer}
   <div id="startLogin"></div>
  </form>
 </div>
-<script src="game.js?v=9"></script>
-<script src="events.js?v=9"></script>
-<script src="map.js?v=9"></script>
-<script src="cloud.js?v=9"></script>
+<script src="game.js?v=10"></script>
+<script src="events.js?v=10"></script>
+<script src="map.js?v=10"></script>
+<script src="cloud.js?v=10"></script>
 <script>
 'use strict';
 const $=id=>document.getElementById(id),KEY='uh.save',C=UH.CFG;
@@ -254,9 +254,9 @@ function tileSheet(){const b=S.buildings[selected],close=btn('Schließen',()=>{s
   const x=btn(gn(m),()=>{UH.setMakes(S,selected,m);act()});x.setAttribute('aria-pressed',b.makes===m);return x})));
  if(b.type==='own'){const own=UH.ownIds(S),now=b.makes;
   parts.push(el('p',{},'Welches Produkt soll hier entstehen?'),el('div',{className:'pick'},...own.map(id=>{const x=btn(gn(id),()=>{UH.setMakes(S,selected,id);act()});x.setAttribute('aria-pressed',now===id);return x})),
-   ...[0,1].map(i=>{const sel=el('select',{onchange:e=>{if(!UH.setRecipe(S,i,e.target.value,now))toast('Nimm zwei verschiedene Waren.');act()}},
+   ...[0,1].map(i=>{const sel=el('select',{disabled:!!(S.locked||{})[now],onchange:e=>{if(!UH.setRecipe(S,i,e.target.value,now))toast('Nimm zwei verschiedene Waren.');act()}},
      ...Object.entries(C.goods).map(([id,g])=>el('option',{value:id,selected:UH.product(S,now).recipe[i]===id},`${g.name} (${g.price} €)`)));
-    return el('label',{},`Zutat ${i+1} für ${gn(now)}`,sel)}),el('p',{},'Teure Zutaten machen dein Produkt wertvoller.'),
+    return el('label',{},`Zutat ${i+1} für ${gn(now)}`,sel)}),el('p',{},(S.locked||{})[now]?'Diese Zutaten hat die KI festgelegt.':'Teure Zutaten machen dein Produkt wertvoller. Bist du angemeldet, legt die KI sie später fest.'),
    own.length<C.maxProducts?invent:el('p',{},`Mehr als ${C.maxProducts} eigene Produkte gehen nicht.`))}
  if(d.makes||b.type==='shop'){const ok=UH.linked(S,selected);parts.push(el('p',{className:ok?'ok':'bad'},ok?'✓ Weg zum Lager steht.':`⚠ Kein Weg zum Lager. ${d.makes?'Die Fabrik steht still.':'Du kannst noch nichts verkaufen.'}`))}
  parts.push(el('p',{},d.makes?flow(b):b.type==='shop'?`Verkaufe unten rechts oder im Lager. Alle Läden zusammen: +${UH.shopBonus(S)} % auf die Preise. Jeder weitere Laden und jede Stufe bringt ${C.shopBonus} % mehr, höchstens +${C.shopMax} %.`:b.type==='store'?`Platz für ${num(b.level*C.capStore)} mehr von jeder Ware`:`Platz für ${b.level*C.beds} Arbeiter`));
@@ -270,13 +270,13 @@ function stockSheet(){const now=Date.now(),need=UH.used(S),ids=[...Object.keys(C
   ...(ids.length?ids.map(id=>{const n=UH.amount(S,id);return el('div',{className:'good'},
     el('div',{},el('b',{},`${num(n)} ${gn(id)}`),el('small',{},`${UH.shopPrice(S,id,now)} € pro Stück${need.has(id)?', wird als Zutat gebraucht':''}`)),
     btn(eur(n*UH.shopPrice(S,id,now)),()=>{toast('Verkauft für '+eur(UH.sell(S,id,Date.now())));act()},'',!open))}):[el('p',{},'Noch leer. Baue zuerst ein Gebäude und stelle Arbeiter ein.')])]}
-function eventSheet(){const e=UH_EVENTS.find(x=>x.id===S.queue[0]);
+function eventSheet(){const e=UH.eventOf(S,UH_EVENTS,S.queue[0]);
  if(!e){const min=Math.max(1,Math.ceil((S.eventAt-Date.now())/60e3));return[el('h2',{},'Gerade ist alles ruhig'),el('p',{},`Das nächste Ereignis kommt in ${Math.floor(min/60)} Std. ${min%60} Min.`)]}
  return[el('h2',{},fill(e.title)),el('p',{},fill(e.text)),...e.choices.map((c,i)=>{
   const info=[c.money?`Geld ${c.money>0?'+':''}${c.money} %`:'',c.price?`Preis ${c.price>0?'+':''}${c.price} %`:''].filter(Boolean).join(', ');
   return btn(fill(c.label)+(info?` (${info})`:''),()=>{const r=UH.answer(S,UH_EVENTS,i,Date.now());if(r)toast(fill(r.result));act()},i?'alt':'')})]}
 function firmSheet(){const now=Date.now(),boost=S.boost&&now<S.boost.until;
- return[el('h2',{},S.name),el('p',{},S.idea),...kurshelds(),
+ return[el('h2',{},S.name),el('p',{},S.idea),...(S.branch?[el('p',{},`Branche: ${UH.BRANCHES[S.branch]}`)]:[]),...kurshelds(),
   el('p',{},`Firmenwert: ${eur(UH.value(S))}`),
   ...(boost?[el('p',{},`Alle Preise ${S.boost.pct>0?'+':''}${S.boost.pct} % (noch ${Math.ceil((S.boost.until-now)/60e3)} Min.)`)]:[]),
   el('p',{},`Aufschlag durch deine Läden: +${UH.shopBonus(S)} %`),
@@ -294,7 +294,19 @@ async function push(){clearTimeout(pushTimer);pushTimer=null;if(!user||!S||pushi
  try{const newer=await UHCloud.write(user.uid,mine.synced||0,JSON.stringify(mine),savedAt,{name:user.name.slice(0,20),company:mine.name.slice(0,30),worth:Math.max(0,Math.floor(UH.value(mine)))});
   if(S===mine){if(newer){if(adopt(newer)){toast('Stand vom anderen Gerät geladen.');show()}}else{S.synced=savedAt;store()}}}
  catch(e){toast(UHCloud.message(e))}
- pushing=false}
+ pushing=false;sendIdea()}
+// Die KI liest nur Idee und Produktnamen. Hochgeladen wird nur, wenn sich daran etwas ändert.
+let sentIdea='';
+async function sendIdea(){if(!user||!S||S.owner!==user.uid)return;
+ const idea=S.idea.slice(0,300),products=UH.ownIds(S).map(id=>UH.product(S,id).name.slice(0,20)),key=user.uid+JSON.stringify([idea,products]);
+ if(key===sentIdea)return;try{await UHCloud.saveIdea(user.uid,idea,products);sentIdea=key}catch(e){}}
+// Holt, was die KI festgelegt hat, und die neuen Ereignisse der eigenen Branche.
+async function loadAi(){if(!user||!S||S.owner!==user.uid)return;const mine=S;
+ try{if(UH.applyAi(mine,await UHCloud.readAi(user.uid))){pieces.clear();save()}
+  if(!mine.branch)return;const ki=await(await fetch('ki.json',{cache:'no-cache'})).json();
+  if(S!==mine)return;const before=JSON.stringify(mine.ki);UH.setKiEvents(mine,ki.events&&ki.events[mine.branch]);
+  if(JSON.stringify(mine.ki)!==before)save()}catch(e){}
+ if(!$('sheet').contains(document.activeElement))show()}
 // Nach dem Anmelden: Welcher Spielstand gilt, der vom Gerät oder der von online?
 async function loadKursheld(){if(!user)return;try{kurs=await UHCloud.kursheld(user.uid);header()}catch(e){}}
 function kurshelds(){return user?[el('p',{},el('b',{},'Unternehmensheld: '),`${eur(S.money)} Firmengeld`),
@@ -312,7 +324,7 @@ async function onUser(u){user=u;kurs=null;list=null;listError='';
   else if(S){S.owner=u.uid;S.synced=0;save()}
   if(S){UH.advance(S,Date.now());save();push()}}
  catch(e){toast(UHCloud.message(e))}
- show();loadKursheld();if(tab==='rank')loadRanking()}
+ show();loadKursheld();sendIdea().then(loadAi);if(tab==='rank')loadRanking()}
 async function connect(){try{await UHCloud.start(onUser);return true}catch(e){listError='Keine Verbindung zum Server.';toast(listError);return false}}
 async function loadRanking(){if(!user)return;loadKursheld();if(S)await push();
  try{list=await UHCloud.ranking();listError=''}catch(e){list=null;listError=UHCloud.message(e)}show()}
@@ -323,7 +335,7 @@ const account=(()=>{const name=el('input',{maxLength:16,autocomplete:'username'}
   if(!await connect())return;try{await UHCloud[how](name.value.trim(),pw.value);pw.value=''}catch(e){toast(UHCloud.message(e))}};
  const form=el('form',{className:'account',onsubmit:e=>{e.preventDefault();go('login')}},el('label',{},'Name',name),el('label',{},'Passwort',pw),
   el('button',{},'Mit Kursheld verknüpfen'),btn('Neues Konto anlegen',()=>go('register'),'alt'));return form})();
-function rankSheet(){if(!user)return[el('h2',{},'Rangliste'),el('p',{},'Verknüpfe das Spiel mit deinem Kursheld-Konto: Melde dich mit demselben Namen und Passwort an, oder lege ein neues Konto an. Dein Spielstand wird dann online gespeichert.'),account];
+function rankSheet(){if(!user)return[el('h2',{},'Rangliste'),el('p',{},'Verknüpfe das Spiel mit deinem Kursheld-Konto: Melde dich mit demselben Namen und Passwort an, oder lege ein neues Konto an. Dein Spielstand wird dann online gespeichert. Eine KI liest deine Geschäftsidee und deine Produktnamen. Schreib dort nichts Privates hinein.'),account];
  return[el('h2',{},'Rangliste'),el('p',{},`Angemeldet als ${user.name}`),
   ...(listError?[el('p',{className:'bad'},listError)]:!list?[el('p',{},'Lädt …')]:list.map((r,i)=>el('div',{className:'rank'+(r.uid===user.uid?' me':'')},
    el('b',{},`${i+1}.`),el('div',{},el('b',{},r.company),el('small',{},r.name)),el('b',{},eur(r.worth))))),
@@ -353,11 +365,12 @@ function tick(){if(!S)return;const before=S.queue.length,had=S.last;UH.advance(S
  if(S.last!==had||S.queue.length!==before){save();header();if(S.queue.length!==before||tab==='stock'&&!$('sheet').contains(document.activeElement))show()}redraw()}
 addEventListener('resize',resize);
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){push();return}
- if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}loadKursheld();tick()});
+ if(user&&S){try{const r=await UHCloud.read(user.uid);if(r&&r.savedAt!==S.synced&&adopt(r))show()}catch(e){}}loadKursheld();loadAi();tick()});
 resize();tick();show();setInterval(tick,2000);
 // Wer schon einmal angemeldet war, wird gleich wieder verbunden.
 try{if(localStorage.getItem(USED))connect()}catch(e){}
 setInterval(()=>{if(!document.hidden)loadKursheld()},60000);
+setInterval(()=>{if(!document.hidden)loadAi()},10*60000);
 // Etwa 30 Bilder pro Sekunde, aber nur wenn etwas arbeitet und das Spiel sichtbar ist.
 let last=0;function play(now){requestAnimationFrame(play);if(busy&&!calm&&!document.hidden&&now-last>32){last=now;paint(false)}}
 requestAnimationFrame(play);

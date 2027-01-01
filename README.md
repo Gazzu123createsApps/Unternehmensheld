@@ -17,3 +17,7 @@ Nutzt die Kursheld-Konten. Damit es funktioniert, muss der Inhalt von `firebase-
 einmal bei Firebase in die Regeln von Kursheld eingefügt werden (Projekt `kursheld-320e2` →
 Firestore Database → Regeln), direkt vor den letzten beiden schließenden Klammern `}`.
 Wenn Kursheld neue Regeln bekommt, muss dieser Abschnitt dabei bleiben.
+
+## KI-Ereignisse
+Zwei tägliche Aufgaben im Claude-Konto, siehe `ki/AUFGABE-LESEN.md` und `ki/AUFGABE-SCHREIBEN.md`.
+Die erste liest Ideen (ohne Zugriff auf GitHub), die zweite schreibt `ki.json` (ohne Spielertexte).
