@@ -1,5 +1,5 @@
 {
- "day": "2027-01-01",
+ "day": "2027-01-02",
  "events": {
   "essen": [
    {
@@ -51,6 +51,50 @@
      }
     ],
     "id": "ki-essen-2027-01-01-1"
+   },
+   {
+    "title": "Allergie-Frage",
+    "text": "Eine Mutter fragt, ob in {prod} Nüsse sind. Auf der Packung steht dazu noch nichts.",
+    "choices": [
+     {
+      "label": "Alle Zutaten neu drucken",
+      "money": -4,
+      "price": 4,
+      "result": "Die neuen Etiketten kosten Geld, aber alle fühlen sich sicherer."
+     },
+     {
+      "label": "Nur einen Zettel aushängen",
+      "money": 0,
+      "price": -3,
+      "result": "Das ging schnell, doch manche Kunden sind noch unsicher."
+     }
+    ],
+    "id": "ki-essen-2027-01-02-0"
+   },
+   {
+    "title": "Rest am Abend",
+    "text": "Bei {firma} bleibt abends oft etwas von {prod} übrig. Was machst du damit?",
+    "choices": [
+     {
+      "label": "Günstiger verkaufen",
+      "money": 5,
+      "price": -10,
+      "result": "Vieles wird noch gekauft, aber manche warten nun extra bis abends."
+     },
+     {
+      "label": "An eine Tafel spenden",
+      "money": -3,
+      "price": 5,
+      "result": "Die Helfer freuen sich und der Ruf steigt. Geld bringt es nicht."
+     },
+     {
+      "label": "Weniger herstellen",
+      "money": 2,
+      "price": 0,
+      "result": "Du wirfst weniger weg, aber manchmal ist früh alles ausverkauft."
+     }
+    ],
+    "id": "ki-essen-2027-01-02-1"
    }
   ],
   "getraenke": [
@@ -103,6 +147,44 @@
      }
     ],
     "id": "ki-getraenke-2027-01-01-1"
+   },
+   {
+    "title": "Neue Sorte testen",
+    "text": "Dein Team hat eine neue Sorte von {prod} mit Birne erfunden.",
+    "choices": [
+     {
+      "label": "Erst verkosten lassen",
+      "money": -3,
+      "price": 5,
+      "result": "Die Probe kostet Zeit und Geld, doch du lernst den Geschmack der Kunden."
+     },
+     {
+      "label": "Sofort groß verkaufen",
+      "money": 5,
+      "price": -5,
+      "result": "Neugierige greifen zu, aber einigen ist die Sorte zu süß."
+     }
+    ],
+    "id": "ki-getraenke-2027-01-02-0"
+   },
+   {
+    "title": "Trinkbrunnen am Sportplatz",
+    "text": "Der Sportverein fragt, ob {firma} beim Hallenturnier die Getränke stellt.",
+    "choices": [
+     {
+      "label": "Kostenlos stellen",
+      "money": -6,
+      "price": 10,
+      "result": "Viele lernen dich kennen. Die Rechnung zahlst aber du."
+     },
+     {
+      "label": "Zum halben Preis",
+      "money": 3,
+      "price": 0,
+      "result": "Du verdienst etwas, doch nicht alle im Verein sind begeistert."
+     }
+    ],
+    "id": "ki-getraenke-2027-01-02-1"
    }
   ],
   "kleidung": [
@@ -155,6 +237,50 @@
      }
     ],
     "id": "ki-kleidung-2027-01-01-1"
+   },
+   {
+    "title": "Knopf-Problem",
+    "text": "Bei einigen Stücken von {prod} gehen die Knöpfe schnell ab.",
+    "choices": [
+     {
+      "label": "Gratis reparieren",
+      "money": -5,
+      "price": 8,
+      "result": "Die Kunden sind zufrieden, aber dein Team hat viel zu tun."
+     },
+     {
+      "label": "Knöpfe als Beutel mitgeben",
+      "money": -1,
+      "price": -4,
+      "result": "Das ist billig, doch nicht jeder kann selbst nähen."
+     }
+    ],
+    "id": "ki-kleidung-2027-01-02-0"
+   },
+   {
+    "title": "Stoffreste",
+    "text": "In der Werkstatt von {firma} sammeln sich bunte Stoffreste.",
+    "choices": [
+     {
+      "label": "Taschen daraus nähen",
+      "money": 4,
+      "price": 0,
+      "result": "Die Taschen verkaufen sich, aber für {prod} bleibt weniger Zeit."
+     },
+     {
+      "label": "An Schulen verschenken",
+      "money": -2,
+      "price": 5,
+      "result": "Die Kunstklassen jubeln. Der Transport kostet etwas."
+     },
+     {
+      "label": "Billig weiterverkaufen",
+      "money": 2,
+      "price": -3,
+      "result": "Etwas Geld kommt rein, aber dein Ruf als kreativ leidet."
+     }
+    ],
+    "id": "ki-kleidung-2027-01-02-1"
    }
   ],
   "moebel": [
@@ -207,6 +333,50 @@
      }
     ],
     "id": "ki-moebel-2027-01-01-1"
+   },
+   {
+    "title": "Wackelige Lieferung",
+    "text": "Ein Kunde sagt, sein neues {prod} wackelt ein wenig.",
+    "choices": [
+     {
+      "label": "Hinfahren und richten",
+      "money": -4,
+      "price": 8,
+      "result": "Der Besuch dauert, doch der Kunde erzählt begeistert davon."
+     },
+     {
+      "label": "Anleitung schicken",
+      "money": 0,
+      "price": -5,
+      "result": "Das spart Geld, aber der Kunde muss selbst schrauben."
+     }
+    ],
+    "id": "ki-moebel-2027-01-02-0"
+   },
+   {
+    "title": "Klassenzimmer-Auftrag",
+    "text": "Eine Schule bestellt viele Stücke, will aber erst in zwei Monaten zahlen.",
+    "choices": [
+     {
+      "label": "Auftrag annehmen",
+      "money": 8,
+      "price": -5,
+      "result": "Ein großer Auftrag! Bis zur Zahlung ist die Kasse aber knapp."
+     },
+     {
+      "label": "Anzahlung verlangen",
+      "money": 4,
+      "price": 0,
+      "result": "Du bist abgesichert, doch die Schule bestellt etwas weniger."
+     },
+     {
+      "label": "Höflich ablehnen",
+      "money": -2,
+      "price": 3,
+      "result": "Du bleibst flexibel für andere, verlierst aber ein gutes Geschäft."
+     }
+    ],
+    "id": "ki-moebel-2027-01-02-1"
    }
   ],
   "technik": [
@@ -259,6 +429,44 @@
      }
     ],
     "id": "ki-technik-2027-01-01-1"
+   },
+   {
+    "title": "Update-Panne",
+    "text": "Nach einem Update reagiert {prod} bei manchen Kunden sehr langsam.",
+    "choices": [
+     {
+      "label": "Nachts schnell reparieren",
+      "money": -6,
+      "price": 8,
+      "result": "Das Problem ist weg. Dein Team ist müde und die Überstunden kosten."
+     },
+     {
+      "label": "Auf das nächste Update warten",
+      "money": 0,
+      "price": -10,
+      "result": "Du sparst Geld, aber viele Kunden ärgern sich."
+     }
+    ],
+    "id": "ki-technik-2027-01-02-0"
+   },
+   {
+    "title": "Alte Geräte zurücknehmen",
+    "text": "Kunden fragen, wohin sie ihr altes {prod} bringen können.",
+    "choices": [
+     {
+      "label": "Sammelkiste aufstellen",
+      "money": -3,
+      "price": 5,
+      "result": "Gut für die Umwelt, aber die Entsorgung kostet etwas."
+     },
+     {
+      "label": "Gutschein für Rückgabe",
+      "money": -1,
+      "price": -4,
+      "result": "Viele kaufen neu, doch du verdienst pro Stück weniger."
+     }
+    ],
+    "id": "ki-technik-2027-01-02-1"
    }
   ],
   "fahrzeuge": [
@@ -311,6 +519,44 @@
      }
     ],
     "id": "ki-fahrzeuge-2027-01-01-1"
+   },
+   {
+    "title": "Licht im Dunkeln",
+    "text": "Im Januar wird es früh dunkel. Kunden wünschen bessere Lampen an {prod}.",
+    "choices": [
+     {
+      "label": "Gute Lampen einbauen",
+      "money": -5,
+      "price": 12,
+      "result": "Sicher und beliebt, aber der Einbau ist teuer."
+     },
+     {
+      "label": "Reflektoren dazugeben",
+      "money": -1,
+      "price": 3,
+      "result": "Billig und nützlich, doch manchen reicht das nicht."
+     }
+    ],
+    "id": "ki-fahrzeuge-2027-01-02-0"
+   },
+   {
+    "title": "Probefahrt-Tag",
+    "text": "Dein Team schlägt einen Tag vor, an dem alle {prod} testen dürfen.",
+    "choices": [
+     {
+      "label": "Großes Fest planen",
+      "money": -7,
+      "price": 10,
+      "result": "Viele kommen und staunen, aber das Fest ist teuer."
+     },
+     {
+      "label": "Kleine Testrunde",
+      "money": -2,
+      "price": 4,
+      "result": "Es kostet wenig, doch nur wenige erfahren davon."
+     }
+    ],
+    "id": "ki-fahrzeuge-2027-01-02-1"
    }
   ],
   "spielzeug": [
@@ -363,6 +609,44 @@
      }
     ],
     "id": "ki-spielzeug-2027-01-01-1"
+   },
+   {
+    "title": "Ideen von Kindern",
+    "text": "Eine Klasse schickt {firma} Zeichnungen für ein neues Spielzeug.",
+    "choices": [
+     {
+      "label": "Eine Idee bauen",
+      "money": -6,
+      "price": 10,
+      "result": "Die Klasse ist stolz. Die neue Form kostet viel in der Herstellung."
+     },
+     {
+      "label": "Dankesbrief und Aufkleber",
+      "money": -1,
+      "price": 2,
+      "result": "Nett und günstig, aber die Kinder hatten auf mehr gehofft."
+     }
+    ],
+    "id": "ki-spielzeug-2027-01-02-0"
+   },
+   {
+    "title": "Große Verpackung",
+    "text": "Eltern finden, die Schachtel von {prod} ist viel zu groß.",
+    "choices": [
+     {
+      "label": "Kleinere Schachtel nehmen",
+      "money": 3,
+      "price": 0,
+      "result": "Du sparst Material, doch im Regal fällt sie weniger auf."
+     },
+     {
+      "label": "Schachtel zum Bemalen",
+      "money": -3,
+      "price": 6,
+      "result": "Aus dem Karton wird ein Spielhaus. Der Druck kostet extra."
+     }
+    ],
+    "id": "ki-spielzeug-2027-01-02-1"
    }
   ],
   "sonstiges": [
@@ -415,6 +699,50 @@
      }
     ],
     "id": "ki-sonstiges-2027-01-01-1"
+   },
+   {
+    "title": "Praktikum",
+    "text": "Eine Schülerin möchte eine Woche bei {firma} ein Praktikum machen.",
+    "choices": [
+     {
+      "label": "Mit Betreuung zusagen",
+      "money": -3,
+      "price": 5,
+      "result": "Sie lernt viel und hat gute Ideen, aber jemand muss sich kümmern."
+     },
+     {
+      "label": "Nur zuschauen lassen",
+      "money": 0,
+      "price": -2,
+      "result": "Es macht kaum Arbeit, doch sie ist ein bisschen enttäuscht."
+     },
+     {
+      "label": "Dieses Mal absagen",
+      "money": 2,
+      "price": -4,
+      "result": "Alle arbeiten ungestört, aber im Ort findet man das schade."
+     }
+    ],
+    "id": "ki-sonstiges-2027-01-02-0"
+   },
+   {
+    "title": "Kalte Werkstatt",
+    "text": "Die Heizung bei {firma} ist alt und im Januar wird es kaum warm.",
+    "choices": [
+     {
+      "label": "Heizung erneuern",
+      "money": -9,
+      "price": 0,
+      "result": "Alle arbeiten wieder gern, doch die Kasse wird deutlich leerer."
+     },
+     {
+      "label": "Warme Westen kaufen",
+      "money": -2,
+      "price": -3,
+      "result": "Das reicht vorerst, aber kalte Finger arbeiten langsamer."
+     }
+    ],
+    "id": "ki-sonstiges-2027-01-02-1"
    }
   ]
  }
